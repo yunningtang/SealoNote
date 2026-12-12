@@ -1494,7 +1494,7 @@ html[data-skin="xp"] *{transition:none!important;-webkit-backdrop-filter:none!im
 html[data-skin="xp"] .card::after{display:none}
 html[data-skin="xp"] .card{border-radius:8px 8px 4px 4px;overflow:hidden}
 /* window title bar */
-html[data-skin="xp"] .card>.card-h,html[data-skin="xp"] .card.pad>.card-h{margin:0 0 10px;padding:0 6px 0 12px;min-height:30px;align-items:center;background:linear-gradient(180deg,#0a5fd6 0%,#2f80f0 12%,#0f5fe0 45%,#0b4fc8 100%);color:#fff;border-radius:7px 7px 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+html[data-skin="xp"] .card>.card-h,html[data-skin="xp"] .card.pad>.card-h{margin:0 0 10px;padding:0 6px 0 12px;min-height:30px;align-items:center;background:linear-gradient(180deg,#0a5fd6 0%,#2f80f0 12%,#0f5fe0 45%,#0b4fc8 100%);color:#fff;border-radius:var(--r) var(--r) 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
 html[data-skin="xp"] .card.pad{padding-top:0!important}
 html[data-skin="xp"] .card.pad>.card-h{margin:0 -20px 12px -20px}
 @media(max-width:520px){html[data-skin="xp"] .card.pad>.card-h{margin:0 -14px 12px -14px}}
@@ -5498,3 +5498,43 @@ html[data-theme="dark"] .pet-timer .tr{stroke:#444448}
 .sx-page>.sx-top{margin-bottom:36px!important}
 .sx-row{min-height:46px;padding:8px 0}
 .sx-row:has(.sx-l small){min-height:56px}
+
+/* ---------- 嵌套圆角：内圆角跟着父容器走 ----------
+   R = 父容器外圆角，d = 父子外缘的距离（描边 + 内间距）。
+   d ≤ 0.5R 时 r = R − d（同圆心）；0.5R < d ≤ 1.25R 时 r = 0.5R。两段合起来就是 max(R − d, R/2)。 */
+/* 分段控件：R = --seg-r，d = --seg-p（内间距，无描边） */
+.seg{--seg-r:var(--r2);--seg-p:3px}
+.sf-seg .seg{--seg-p:2px}
+html[data-skin="steam"] .seg{--seg-r:3px}
+.seg button,.seg>.liq{border-radius:max(calc(var(--seg-r) - var(--seg-p)),calc(var(--seg-r)/2))}
+/* 「今天」同步提示里的按钮：R 10，d 7.5 → 5 */
+.tl-sync button{border-radius:5px}
+/* 愿景板文字卡右上角的删除：R 14，d 6 → 8 */
+.board .bi .del{border-radius:8px}
+/* 清单行右侧的「更多」：R 12，d 9.5 → 6 */
+.lt .li .lt-more{border-radius:6px}
+/* 笔记本栏底部的两个按钮：R = --r，d 10 */
+html:not([data-skin="steam"]) .nb-col .nb-foot .nb-i{border-radius:max(calc(var(--r) - 10px),calc(var(--r)/2))}
+/* 周计划每天卡片底部的输入框：R = --r，d 8 */
+html:where([data-skin="notion"],[data-skin="glass"],[data-skin="claude"]) .wday .add input{border-radius:max(calc(var(--r) - 8px),calc(var(--r)/2))}
+/* 地球卡片右上角的按钮：R = --r，d 12 */
+html:where([data-skin="glass"],[data-skin="claude"]) .globe-card .gbtn{border-radius:calc(var(--r)/2)}
+html[data-skin="notion"] .globe-card .gbtn{border-radius:4.7px}
+@media(min-width:521px){
+  /* 笔记卡片标题栏的「全部」：R 16，d 20 → 8 */
+  html[data-skin="glass"] .nt-card .card-h .more{border-radius:8px}
+}
+@media(max-width:520px){
+  /* 手机上卡片内间距 14：贴着卡片角的输入条、标题栏里的分段控件和小按钮 */
+  html:where([data-skin="glass"],[data-skin="claude"]) .card.pad .quickadd,
+  html:where([data-skin="glass"],[data-skin="claude"]) .card.pad>.card-h .btn.sm{border-radius:calc(var(--r)/2)}
+  html:where([data-skin="glass"],[data-skin="claude"]) .card.pad>.card-h .seg{--seg-r:calc(var(--r)/2);border-radius:var(--seg-r)}
+  html[data-skin="notion"] .card.pad .quickadd{border-radius:9.3px}
+  /* 输入条里靠右的小按钮：R = 上面改过的输入条圆角，d 9（描边 1 + 间距 8）→ 0.5R */
+  html:where([data-skin="glass"],[data-skin="claude"]) .card.pad .quickadd .btn.sm{border-radius:4px}
+  html[data-skin="notion"] .card.pad .quickadd .btn.sm{border-radius:4.7px}
+}
+/* XP：标题栏贴着卡片角（R 8，d 0 → 8），标题栏里的按钮 d 5.5 → 4；书卡右下角的按钮 R 18，d 16 → 9 */
+html[data-skin="xp"] .card>.card-h :is(.ibtn,.btn.sm,.more){border-radius:4px}
+html[data-skin="xp"] .bk-hero .ibtn{border-radius:9px}
+@media(max-width:720px){html[data-skin="xp"] .bk-hero .ibtn{border-radius:11px}} /* 手机上书卡 R 22，d 14 → 11 */
