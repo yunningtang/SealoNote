@@ -864,7 +864,7 @@ export function Seal({ ghost = false, standalone = false } = {}) {
             <div class="ac-f">
               ${d.fb ? html`<span class="ac-hint">${d.fb === 'yes' ? '记下了，下次还这么帮你' : '记下了，下次换个法子'}</span>` : html`<span class="ac-hint">有用吗？</span><button type="button" class="ac-fb" onClick=${() => stuckFb(m, true)}>有用</button><button type="button" class="ac-fb" onClick=${() => stuckFb(m, false)}>没什么用</button>`}
               <span class="flex1"></span>
-              ${k.reason === 'stress' && html`<button class="btn sm ghost" title="大脑页上会单独标出来" onClick=${() => { toStress(get().todos.find((x) => x.id === k.todoId) || { id: k.todoId }); stuckMark(m, { stress: true }); }} disabled=${d.stress}>${d.stress ? '已放进「压力」' : '放进「压力」'}</button>`}
+              ${k.reason === 'stress' && html`<button class="btn sm ghost" onClick=${() => { toStress(get().todos.find((x) => x.id === k.todoId) || { id: k.todoId }); stuckMark(m, { stress: true }); }} disabled=${d.stress}>${d.stress ? '已放进「压力」' : '放进「压力」'}</button>`}
               ${!k.first.fromStep && html`<button class="btn sm ghost" disabled=${d.added} onClick=${() => stuckAdd(m)}>${d.added ? '已加进步骤' : '加进步骤'}</button>`}
               <button class="btn primary sm ac-save" disabled=${d.started} onClick=${() => stuckGo(m)}>${d.started ? '已开始' : `开始 ${k.first.minutes} 分钟`}</button>
             </div>

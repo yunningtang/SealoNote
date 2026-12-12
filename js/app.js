@@ -14,7 +14,6 @@ import Vision from './views/vision.js';
 import Explore from './views/explore.js';
 import Settings from './views/settings.js';
 import Focus, { MiniPomo } from './views/focus.js';
-import Brain from './views/brain.js';
 import Money from './views/money.js';
 import Sticky, { keepSticky, popSticky, StickiesPage } from './views/sticky.js';
 import Pet from './views/pet.js';
@@ -22,7 +21,6 @@ import { WinControls, initDesktop } from './winctl.js';
 import { initI18n, getLang, setLang } from './i18n.js';
 import { CountdownPage } from './views/countdown.js';
 import { dueSoon, remindDue } from './money.js';
-import { unsortedCount } from './brain.js';
 import { SearchPalette, setSearchRoutes } from './search.js';
 import { PageTree, useTreeState, newNote, newNotebook, ancestors, noteTitle, notebookMenu, movePage } from './views/notes.js';
 import { dragProps, dropProps } from './dnd.js';
@@ -48,7 +46,6 @@ export const ROUTES = [
   { path: 'home', name: '总览', icon: 'home', view: Dashboard },
   { sep: '每一天' },
   { path: 'todos', name: '待办', icon: 'checksq', view: Todos, count: (s) => s.todos.filter((t) => !t.done).length },
-  { path: 'brain', name: '大脑', icon: 'brain', view: Brain, count: unsortedCount, show: (s) => s.settings.brainNav !== false },
   { path: 'today', name: '今天', icon: 'sun', view: TodayView, count: todayLeft },
   { path: 'plan', name: '计划', icon: 'calendar', view: Planner },
   { path: 'focus', name: '专注', icon: 'clock', view: Focus },
@@ -90,11 +87,11 @@ function parseHash() {
 
 // 手机「更多」：照「iOS 26 手机端 · ④ 更多」——半屏玻璃面板，彩色图标宫格 + 外观 / 完整导航 / 帐号
 const MORE_TILES = [['plan', '计划', 'calendar', '#E5EDFF', '#2B63E8'], ['focus', '专注', 'clock', '#FFEEDD', '#B95F0A'], ['reading', '阅读', 'book', '#E2F5E9', '#1E7A45'], ['links', '收藏', 'bookmark', '#FCE7F0', '#B4306A'],
-  ['notes/canvas', '画布', 'frame', '#EEE8FD', '#6A3FD1'], ['vision', '愿景', 'sparkle', '#FFF4D6', '#946200'], ['explore', '探索', 'compass', '#DFF3F4', '#12707A'], ['brain', '大脑', 'brain', '#FDE8E8', '#B83A3A'],
+  ['notes/canvas', '画布', 'frame', '#EEE8FD', '#6A3FD1'], ['vision', '愿景', 'sparkle', '#FFF4D6', '#946200'], ['explore', '探索', 'compass', '#DFF3F4', '#12707A'],
   ['stickies', '便签', 'tack', '#FFF4D6', '#8A6A00'], ['countdown', '倒计时', 'target', '#E8F0FB', '#2B5DAA'], ['money', '钱包', 'wallet', '#E6F4EA', '#2E7D4F'], ['settings', '设置', 'settings', '#ECECF0', '#4A4A52']];
 function MoreSheet({ s, onClose, openNav }) {
   useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
-  const badge = { reading: s.books.filter((b) => b.status === 'reading').length, brain: unsortedCount(s), money: dueSoon(s).length };
+  const badge = { reading: s.books.filter((b) => b.status === 'reading').length, money: dueSoon(s).length };
   const theme = s.settings.theme || 'auto';
   return html`<div class="more-sheet-wrap" onClick=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <section class="more-sheet" aria-label="更多" role="dialog">

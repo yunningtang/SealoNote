@@ -3,7 +3,7 @@
 const GAME = new Set(['strand', 'ark']);
 let lastDown = null, lastDownAt = 0, bannerTimer = 0;
 const on = () => GAME.has(document.documentElement.dataset.skin) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ROW = '.todo,.fp-i,.bcard,.bwn,.nt-row,.nxt,.dw,.bwl,.st-row,.ag-i';
+const ROW = '.todo,.fp-i,.bcard,.bwn,.nt-row,.nxt,.dw,.st-row,.ag-i';
 
 function banner(title) {
   let el = document.getElementById('gfx-banner');

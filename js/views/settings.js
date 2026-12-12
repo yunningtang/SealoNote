@@ -86,7 +86,7 @@ function Row({ label, hint, stack, icon, children }) {
 function Switch({ on, onChange, label }) {
   return html`<button type="button" role="switch" aria-checked=${on ? 'true' : 'false'} aria-label=${label} class=${'sx-sw ' + (on ? 'on' : '')} onClick=${() => onChange(!on)}><i></i></button>`;
 }
-const WIDGET_ICON = { profile: 'heart', now: 'cloudsun', ai: 'sparkle', calendar: 'calendar', focus: 'clock', timeline: 'list', todos: 'checksq', notes: 'note', pages: 'file', links: 'link', goals: 'target', week: 'zap', focusweek: 'flag', countdown: 'clock', photo: 'image', brain: 'brain' };
+const WIDGET_ICON = { profile: 'heart', now: 'cloudsun', ai: 'sparkle', calendar: 'calendar', focus: 'clock', timeline: 'list', todos: 'checksq', notes: 'note', pages: 'file', links: 'link', goals: 'target', week: 'zap', focusweek: 'flag', countdown: 'clock', photo: 'image' };
 const NAV = [
   ['帐号', [['account', '', '']]],
   ['偏好', [['look', '外观', 'sun'], ['dash', '总览', 'grid']]],
@@ -299,7 +299,6 @@ export default function Settings() {
         ${WIDGETS.map(([id, label]) => html`<${Row} key=${id} icon=${WIDGET_ICON[id] || 'grid'} label=${label}><${Switch} label=${label} on=${!dash.hidden.includes(id)} onChange=${(v) => update((d) => { d.settings.dash = toggleWidget(d.settings.dash, id, v); })} /><//>`)}
       <//>
       <${Group} title="侧栏">
-        <${Row} icon="brain" label="大脑" hint="按脑区看待办"><${Switch} label="侧栏显示大脑" on=${s.settings.brainNav !== false} onChange=${(v) => update((d) => { d.settings.brainNav = v; })} /><//>
         <${Row} icon="tack" label="便签" hint="便利贴；可以弹出到桌面，桌面上还能看今天的焦点和安排"><${Switch} label="侧栏显示便签" on=${s.settings.stickyNav !== false} onChange=${(v) => update((d) => { d.settings.stickyNav = v; })} /><//>
         <${Row} icon="clock" label="倒计时" hint="倒数 deadline / 正计时纪念日，可以分类、换背景"><${Switch} label="侧栏显示倒计时" on=${s.settings.cdNav !== false} onChange=${(v) => update((d) => { d.settings.cdNav = v; })} /><//>
       <//>

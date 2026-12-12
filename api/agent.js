@@ -2,7 +2,6 @@
 //   POST /api/agent            { mode?: 'capture'|'breakdown'|'doc', text, history?, context }
 //       capture   -> { reply, items: [...] }   一句话拆成 待办 / 时间块 / 笔记
 //       breakdown -> { reply, steps: [...] }   一件大事拆成 3–7 个可执行的步骤（前额叶）
-//       brain     -> { reply, picks: [{ id, region }] }   把待办分到「大脑」页的 6 个脑区
 //   GET  /api/agent?balance=1  -> { provider, model, balance }   DeepSeek 账户余额（Claude 没有这个接口）
 //
 // 密钥来源，二选一：
@@ -174,22 +173,6 @@ const STEP = {
   properties: { title: { type: 'string' }, minutes: { type: 'integer' }, kind: { type: 'string', enum: ['语言', '思考', '记忆', '动手'] }, hint: S_OR_NULL },
 };
 const SCHEMA_STUCK = { type: 'object', additionalProperties: false, required: ['reply', 'first', 'tip', 'next_steps'], properties: { reply: { type: 'string' }, first: { type: 'object', additionalProperties: false, required: ['title', 'minutes'], properties: { title: { type: 'string' }, minutes: { type: 'integer' } } }, tip: S_OR_NULL, next_steps: { type: 'array', items: { type: 'string' } } } };
-const BRAIN_IDS = ['plan', 'memory', 'talk', 'move', 'habit', 'alarm'];
-const SYSTEM_BRAIN = `${PERSONA}
-
-你的工作：把对方的待办分到「大脑」页的 6 个脑区。这是一个好玩的比喻，按「做这件事主要靠什么」来分，不是神经科学：
-- plan 前额叶：计划、决定、规划、整理思路、设计、写方案、写作类的产出
-- memory 海马体：学习、复习、背、读、看课、查资料、练习
-- talk 语言区：沟通、回消息、回邮件、打电话、开会、约人、汇报
-- move 运动皮层：跑腿、买东西、取快递、家务、运动、出门办事、动手操作
-- habit 小脑：每天 / 每周重复的例行事、习惯、打卡
-- alarm 杏仁核：让人焦虑、一直拖着、害怕面对的事。只有标题或备注里明显看得出来（拖了很久、焦虑、害怕、催了好几次、逾期很久）才放这里，拿不准就不要放
-要点：
-1. 每一件都要给一个 region，按这件事最主要的那一步来判断。「准备组会汇报的 PPT」主要是做 PPT → plan；「跟导师汇报」→ talk。
-2. 有的行是某件事里的一步（id 以 s: 开头，后面写着属于哪件事）：按这一步本身要做什么来分，不要照搬那件事的类别。
-3. id 原样抄回来，不要改，不要漏，不要编新的。
-4. reply 用一句很短的话说说今天的事主要落在哪块（不超过 30 个字）。`;
-const SCHEMA_BRAIN = { type: 'object', additionalProperties: false, required: ['reply', 'picks'], properties: { reply: { type: 'string' }, picks: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'region'], properties: { id: { type: 'string' }, region: { type: 'string', enum: BRAIN_IDS } } } } } };
 const SCHEMA_DOC = { type: 'object', additionalProperties: false, required: ['reply', 'markdown'], properties: { reply: { type: 'string' }, markdown: S_OR_NULL } };
 const SCHEMA_BREAKDOWN = { type: 'object', additionalProperties: false, required: ['reply', 'goal', 'steps'], properties: { reply: { type: 'string' }, goal: S_OR_NULL, steps: { type: 'array', items: STEP } } };
 
@@ -265,7 +248,6 @@ const JSON_HINT = {
   doc: '只输出一个 JSON 对象：{"reply": "...", "markdown": "..."}（不需要改正文时 markdown 为 null）。markdown 字符串里的换行写成 \\n。不要输出 JSON 之外的任何文字。',
   breakdown: '只输出一个 JSON 对象：{"reply": "...", "goal": "..." 或 null, "steps": [...]}，每个 step 含 title,minutes,kind,hint（hint 没有就 null）。不要输出 JSON 之外的任何文字。',
   stuck: '只输出一个 JSON 对象：{"reply": "...", "first": {"title": "...", "minutes": 5}, "tip": null, "next_steps": []}。不要输出 JSON 之外的任何文字。',
-  brain: '只输出一个 JSON 对象：{"reply": "...", "picks": [{"id": "...", "region": "plan|memory|talk|move|habit|alarm"}]}。不要输出 JSON 之外的任何文字。',
   learn: '只输出一个 JSON 对象：{"reply": "...", "title": "...", "cards": [{"type": "text|formula|steps|check|tip", "title": null, "body": null, "latex": null, "steps": [{"title": "...", "hint": null, "detail": null}], "question": null, "options": [], "answer": -1, "explain": null, "figure": null}], "quotes": [{"text": "材料原文", "label": "..."}]}。figure 是 JSON 字符串（里面的引号要转义）。字符串里的反斜杠要写成 \\\\（比如 LaTeX 的 \\\\frac），换行写成 \\n。不要输出 JSON 之外的任何文字。',
 };
 
@@ -289,7 +271,6 @@ function contextBlock(c, mode) {
     if (Array.isArray(c.thread) && c.thread.length) lines.push(`评论线程（旧在前）：\n${c.thread.slice(-8).map((m) => `${String(m.by || '').slice(0, 20)}：${String(m.body || '').slice(0, 600)}`).join('\n')}`);
     return lines.join('\n');
   }
-  if (mode === 'brain') return lines.join('\n');
   if (mode === 'money') {
     lines.push(`默认币种：${MONEY_CURS.includes(c.currency) ? c.currency : 'CAD'}`);
     lines.push(`支出分类：${(Array.isArray(c.cats) && c.cats.length ? c.cats : MONEY_CATS_DEFAULT).map((x) => String(x).slice(0, 12)).slice(0, 30).join('、')}`);
@@ -486,18 +467,18 @@ export default async function handler(req, res) {
 
 // 真正干活的部分，和 HTTP 分开，方便 tools/eval-agent.mjs 直接调用做评测
 export async function runAgent(body, cfg) {
-  const mode = ['breakdown', 'doc', 'brain', 'stuck', 'learn', 'money'].includes(body.mode) ? body.mode : 'capture';
+  const mode = ['breakdown', 'doc', 'stuck', 'learn', 'money'].includes(body.mode) ? body.mode : 'capture';
   const text = String(body.text || '').trim().slice(0, mode === 'money' ? 20000 : 4000); // 记账：账单 / 邮件可能很长
   if (!text) return { status: 400, body: { error: 'text required' } };
   const history = mode === 'capture' ? (Array.isArray(body.history) ? body.history : []).filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-8).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
-  const system0 = { breakdown: SYSTEM_BREAKDOWN, doc: SYSTEM_DOC, brain: SYSTEM_BRAIN, stuck: SYSTEM_STUCK, learn: SYSTEM_LEARN, money: SYSTEM_MONEY }[mode] || SYSTEM_CAPTURE;
+  const system0 = { breakdown: SYSTEM_BREAKDOWN, doc: SYSTEM_DOC, stuck: SYSTEM_STUCK, learn: SYSTEM_LEARN, money: SYSTEM_MONEY }[mode] || SYSTEM_CAPTURE;
   // 界面是英文：给人看的字都用英文写（JSON 的键、枚举值不变）
   const system = body.lang === 'en' ? system0 + '\n\n界面语言：English。reply、title、steps、body、note 等所有给人看的文字都用英文写；JSON 的键、kind 等枚举值、日期时间格式保持原样。' : system0;
-  const schema = { breakdown: SCHEMA_BREAKDOWN, doc: SCHEMA_DOC, brain: SCHEMA_BRAIN, stuck: SCHEMA_STUCK, learn: SCHEMA_LEARN, money: SCHEMA_MONEY }[mode] || SCHEMA_CAPTURE;
+  const schema = { breakdown: SCHEMA_BREAKDOWN, doc: SCHEMA_DOC, stuck: SCHEMA_STUCK, learn: SCHEMA_LEARN, money: SCHEMA_MONEY }[mode] || SCHEMA_CAPTURE;
   // 学习画布可以带一张图（截图 / 拍的题）。DeepSeek 看不了图片
   const img = (mode === 'learn' || mode === 'money') && body.image && typeof body.image === 'object' && /^image\/(png|jpeg|webp|gif)$/.test(body.image.type) && typeof body.image.data === 'string' && /^[A-Za-z0-9+/=]+$/.test(body.image.data.slice(0, 200)) && body.image.data.length < 4.4e6 ? body.image : null;
   if (img && cfg.provider === 'deepseek') return { status: 400, body: { error: '现在用的是 DeepSeek，它看不了图片。可以把题目文字粘贴进来，或者在设置里换成 Claude', needVision: true } };
-  const userMsg = { role: 'user', content: `<context>\n${contextBlock(body.context, mode)}\n</context>\n\n${{ breakdown: '要拆的事', doc: '要求', brain: '要分的待办（每行一件：id | 标题 | 备注）', stuck: '对方自己说的', learn: '对方的问题', money: '要识别的内容' }[mode] || '说的话'}：${text}` };
+  const userMsg = { role: 'user', content: `<context>\n${contextBlock(body.context, mode)}\n</context>\n\n${{ breakdown: '要拆的事', doc: '要求', stuck: '对方自己说的', learn: '对方的问题', money: '要识别的内容' }[mode] || '说的话'}：${text}` };
   if (img) userMsg.content = [{ type: 'image', source: { type: 'base64', media_type: img.type, data: img.data } }, { type: 'text', text: userMsg.content }];
   const messages = [...history, userMsg];
 
@@ -524,10 +505,6 @@ export async function runAgent(body, cfg) {
     const title = str(f.title, 40); const m = [5, 10, 15].includes(+f.minutes) ? +f.minutes : 10;
     const next = (Array.isArray(got.out.next_steps) ? got.out.next_steps : []).map((x) => str(x, 40)).filter(Boolean).slice(0, 3);
     return { status: 200, body: { ...base, first: title ? { title, minutes: m } : null, tip: str(got.out.tip, 160) || '', next } };
-  }
-  if (mode === 'brain') {
-    const picks = (Array.isArray(got.out.picks) ? got.out.picks : []).filter((p) => p && typeof p.id === 'string' && BRAIN_IDS.includes(p.region)).map((p) => ({ id: p.id.slice(0, 80), region: p.region })).slice(0, 80);
-    return { status: 200, body: { ...base, picks } };
   }
   if (mode === 'learn') {
     const cards = (Array.isArray(got.out.cards) ? got.out.cards : []).map(validateCard).filter(Boolean).slice(0, 7);

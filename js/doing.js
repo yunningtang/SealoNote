@@ -1,4 +1,4 @@
-// 「正在做」：全局只有一件「正在做」的事（settings.doing），专注页和大脑页的「正在做」看的是同一件。
+// 「正在做」：全局只有一件「正在做」的事（settings.doing），各处的「正在做」看的是同一件。
 // 每件事可以有一个「本次目标」（todo.goal）：这一轮做到什么就算完成；步骤是达成它的条件。
 import { get, update, upsert } from './store.js';
 
