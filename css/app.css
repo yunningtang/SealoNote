@@ -5666,3 +5666,7 @@ html[data-theme="dark"] .sd-btn.main{color:#191919}
 .side-ai:focus-visible kbd{opacity:1}
 .side.mini .side-ai .side-ai-ic{width:28px;height:28px}
 .side-ai kbd{margin-left:auto}
+
+/* 汤圆输入框那圈会转的描边是靠每帧重画渐变实现的，很吃性能：没在输入时停住；单独的对话窗口里整个停掉 */
+html:not([data-glow="0"]) .seal-form:not(:focus-within){animation:none}
+html.is-seal-win .seal-form,html.is-seal-win .seal-form:focus-within,html.is-seal-win .seal-send,html.is-seal-win .seal-send::after,html.is-seal-win .seal-panel .btn.primary,html.is-seal-win .seal-panel .btn.primary::after{animation:none!important}

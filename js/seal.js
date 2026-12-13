@@ -394,6 +394,8 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     const lerp = (a, b, k) => a + (b - a) * k;
     const frame = (now) => {
       if (dead) return;
+      // 没人看得到汤圆的时候（单独的对话窗口、设置里藏起来了、窗口在后台）不跑 3D：每帧渲染很吃显卡，两个窗口一起跑会卡
+      if (standalone || document.hidden || (get().settings.seal === false && !openRef.current)) { t0 = now; setTimeout(() => { if (!dead) raf = requestAnimationFrame(frame); }, 500); return; }
       const dt = Math.min(.05, (now - t0) / 1000); t0 = now; idleT += dt;
       if (perch) {
         if (!perch.el.isConnected) { if (!restorePerch()) edgeTarget(); }
