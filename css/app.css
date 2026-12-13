@@ -6004,3 +6004,7 @@ html[data-theme="dark"] .xl-c:focus-within{outline-color:#3fbf78}
 .xl-new .xl-i{color:var(--text-4)}
 .xl-pick .tag{cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .xl tr.xl-brk>td{border-top:1px solid var(--line)}
+/* 笔记：存好了只亮一下小圆点，不换文字 */
+.mdate.saved{color:inherit}
+.mdate .sv-dot{display:inline-block;width:5px;height:5px;margin-left:7px;border-radius:50%;background:var(--green);vertical-align:middle;opacity:0;transform:scale(.4);transition:opacity .5s ease,transform .5s ease}
+.mdate.saved .sv-dot{opacity:.9;transform:none;transition-duration:.15s}
