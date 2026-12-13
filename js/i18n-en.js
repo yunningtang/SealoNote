@@ -2839,5 +2839,7 @@ export const PATTERNS = {
 "这一轮专注先到这，记下来，然后开始休息？": "End this focus round here, log it, and start the break?",
 "切到短休息": "Switch to short break",
 "切到长休息": "Switch to long break",
-"结束并休息": "End & rest"
+"结束并休息": "End & rest",
+"显示其他内容": "Show everything else",
+"收起其他内容": "Hide everything else"
 };

@@ -2894,7 +2894,7 @@ html[data-theme="dark"] .fq-go{color:#191919}
 .fp-hist .fstats{margin-top:10px}
 /* 专注中：只留计时器，居中放大 */
 .fq-bar{display:flex;align-items:center;justify-content:center;gap:12px;font-size:.75rem;color:var(--text-4)}
-.fq-bar button{color:var(--text-2);text-decoration:underline;text-underline-offset:3px}
+.fq-bar button{color:var(--text-4);text-decoration:none}@media(hover:hover){.fq-bar button:hover{color:var(--text-2)}}
 .focus-page2.quiet .fp-main{grid-template-columns:1fr;max-width:860px;margin:4vh auto 0;width:100%}
 .focus-page2.quiet .tt-card{box-shadow:none;background:transparent}
 .focus-page2.quiet .tt-card.full .tt-time{font-size:clamp(3.4rem,7vw,5.6rem)}

@@ -72,15 +72,15 @@ export default function Focus({ route }) {
   ].filter(Boolean), '换一件事');
   const rowMenu = (e, t) => ctxMenu(e, [{ label: '现在开始', icon: 'play', disabled: st.phase !== 'idle', onClick: () => go1(t) }, { label: '先做 2 分钟', icon: 'clock', disabled: st.phase !== 'idle', onClick: () => pomo.start({ label: t.title, todoId: t.id, goal: (nextStep(t) || {}).title || '', once: 2 }) }, { label: '专注时长', icon: 'clock', sub: LENS.map((n) => ({ label: `${n} 分钟`, icon: (t.focusLen || 25) === n ? 'check' : '', onClick: () => upsert('todos', { id: t.id, focusLen: n }) })) }, 'sep', { label: '标为完成', icon: 'check', onClick: () => toggleTodo(t.id) }, { label: '打开待办', icon: 'external', onClick: () => go('todos?open=' + t.id) }], t.title);
   return html`<div class=${'focus-page2 ' + (quiet ? 'quiet' : '')}>
-    ${quiet && html`<div class="fq-bar"><span>专注中 · 其他内容先收起来了</span><button type="button" onClick=${() => setPeek(true)}>看一眼其他内容</button></div>`}
-    ${running && peek && html`<div class="fq-bar"><span>正在专注</span><button type="button" onClick=${() => setPeek(false)}>回到专注视图</button></div>`}
+    ${quiet && html`<div class="fq-bar"><button type="button" onClick=${() => setPeek(true)}>显示其他内容</button></div>`}
+    ${running && peek && html`<div class="fq-bar"><button type="button" onClick=${() => setPeek(false)}>收起其他内容</button></div>`}
     <div class=${'fp-main fp-battle-main ' + (doing ? 'has-doing' : '')}>
       <div class="fp-battle">
         ${doing ? html`<${BattleCard} t=${doing} key=${doing.id} label="正在做" big onEdit=${setEditing} onSwitch=${switchMenu} busy=${st.phase !== 'idle'} />`
-          : html`<div class="fb-empty"><b>先选一件事来做</b><span>一次只做一件事，其他的先留在待办里。</span>
+          : html`<div class="fb-empty"><b>先选一件事来做</b>
             <div class="fb-pick">${picksAll.slice(0, 5).map((t) => html`<button type="button" key=${t.id} onClick=${() => setDoing(t.id)}><i class=${'fq-p p' + (t.priority ?? 2)}></i>${isMain(s, t) && html`<i class="q-tag">主线</i>`}${t.title}</button>`)}${todos.length === 0 && html`<a href="#/todos">去待办里加一件</a>`}</div></div>`}
         ${!quiet && rest.length > 0 && html`<div class="fb-others">
-          <button type="button" class="fq-fold" onClick=${() => setOthers(!others)}><${Icon} name=${others ? 'down' : 'right'} size=${12} /> 其他的事 ${rest.length} 件<small>先留在待办里</small></button>
+          <button type="button" class="fq-fold" onClick=${() => setOthers(!others)}><${Icon} name=${others ? 'down' : 'right'} size=${12} /> 其他的事 ${rest.length} 件</button>
           <${Collapse} open=${others}>${(() => { const main = rest.filter((t) => isMain(s, t)), side = rest.filter((t) => !isMain(s, t)); const row = (t) => html`<div key=${t.id} class="fq-row" onContextMenu=${(e) => rowMenu(e, t)}>
             <i class=${'fq-p p' + (t.priority ?? 2)}></i>
             <span class="fq-t"><b>${t.title}</b>${nextStep(t) && html`<small>下一步：${nextStep(t).title}</small>`}</span>
