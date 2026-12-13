@@ -5964,3 +5964,4 @@ html[data-theme="dark"] .ex-map .leaflet-tile-pane{filter:invert(1) hue-rotate(1
 @media(prefers-reduced-motion:reduce){.nbc{transition:none}}
 @media(max-width:760px){.shf-wrap,.nbh{padding:20px 16px}.shf{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:22px 16px}.nbh-top{flex-wrap:wrap}}
 .shf{grid-template-columns:repeat(auto-fill,minmax(118px,148px))}
+.shf-wrap,.nbh{padding-top:58px}

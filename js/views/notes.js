@@ -343,7 +343,7 @@ function Cover({ nb, small }) {
   return html`<span class=${'nbc ' + (nb.cover ? 'img ' : '') + (small ? 'sm' : '')} style=${'--c:' + (nb.color || '#8a8f98') + (nb.cover ? `;background-image:url(${nb.cover})` : '')}>${!nb.cover && !small && html`<span class="nbc-t">${nb.name}</span>`}</span>`;
 }
 function Shelf({ nbs, notes, cur, onPick, onMenu, onNew }) {
-  return html`<div class="shf-wrap"><div class="shf-h"><h2>本子</h2><small>${nbs.length} 本 · 右键可以换封面</small></div>
+  return html`<div class="shf-wrap"><div class="shf-h"><h2>本子</h2></div>
     <div class="shf">
       ${nbs.map((b) => { const st = nbStats(notes, b.id); return html`<button type="button" class=${'shf-i ' + (cur === b.id ? 'on' : '')} key=${b.id} onClick=${() => onPick(b.id)} onContextMenu=${(e) => onMenu(e, b)}>
         <${Cover} nb=${b} /><b>${b.name}</b><small>${st.n} 页${st.last ? ' · ' + fmtShort(st.last.slice(0, 10)) : ''}</small></button>`; })}
