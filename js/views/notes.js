@@ -72,11 +72,23 @@ export function newNotebook(name, color) {
   update((d) => { d.notebooks.push(nb); });
   return nb;
 }
+// 给本子选一张封面图：缩到 480px 宽再存（跟着数据一起同步，所以不能太大）
+export function pickCover(nbId) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const img = new Image(); const url = URL.createObjectURL(f);
+    img.onload = () => { const w = Math.min(480, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
+      let data = c.toDataURL('image/jpeg', 0.82); if (data.length > 160000) data = c.toDataURL('image/jpeg', 0.6);
+      update((d) => { const b = d.notebooks.find((x) => x.id === nbId); if (b) b.cover = data; }); toast('封面换好了'); };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('这张图打不开，换一张试试'); }; img.src = url; };
+  inp.click();
+}
 export function notebookMenu(nb, s, onRename) {
   const count = s.notes.filter((n) => n.nb === nb.id).length;
   return [
     { label: '新建页面', icon: 'plus', onClick: () => { const n = newNote({ nb: nb.id }); go('notes/' + n.id); } },
     { label: '重命名', icon: 'edit', onClick: onRename },
+    { label: nb.cover ? '换封面图' : '上传封面图', icon: 'image', onClick: () => pickCover(nb.id) },
+    ...(nb.cover ? [{ label: '去掉封面图', icon: 'x', onClick: () => update((d) => { const b = d.notebooks.find((x) => x.id === nb.id); if (b) delete b.cover; }) }] : []),
     { label: '换颜色', icon: 'tag', sub: colorSub(nb.color, NB_COLORS, NB_COLOR_NAMES, (c) => update((d) => { const b = d.notebooks.find((x) => x.id === nb.id); if (b) b.color = c; })) },
     'sep',
     { label: '删除本子', icon: 'trash', danger: true, hint: count ? `${count} 页进最近删除` : '', disabled: nb.id === 'nb-inbox', onClick: async () => { if (count && !(await askConfirm(`里面的 ${count} 页会进入「最近删除」，30 天内可恢复。`, { title: `删除本子「${nb.name}」？`, ok: '删除本子' }))) return; const ids = s.notes.filter((n) => n.nb === nb.id).map((n) => n.id); update((d) => { d.notebooks = d.notebooks.filter((x) => x.id !== nb.id); }); if (ids.length) trashPages(ids, nb.name); } },
@@ -316,8 +328,8 @@ export default function Notes({ route }) {
       : id === 'tags' ? html`<${TagsView} notes=${s.notes} />`
       : id === 'files' ? html`<${FilesView} notes=${s.notes} notebooks=${nbs} />`
       : trashed ? html`<div class="page"><div class="trash-bar"><${Icon} name="trash" size=${14} /><span class="flex1">这一页在「最近删除」里，${daysLeft(trashed)} 天后会自动删除。</span><${Btn} small kind="primary" icon="refresh" onClick=${() => { restorePages([trashed.id]); }}>恢复<//><${Btn} small kind="ghost danger" onClick=${async () => { if (await askConfirm('这一页将无法恢复。', { title: '彻底删除？' })) { purgePages([trashed.id]); go('notes'); } }}>彻底删除<//></div><div class="page-body"><h1 class="trash-title">${noteTitle(trashed)}</h1><div class="md" dangerouslySetInnerHTML=${{ __html: renderMd(trashed.body) }}></div></div></div>`
-      : !note && bkOpen && cur ? html`<${BookOpen} nb=${cur} pages=${visible} onBack=${() => setBkOpen(false)} onOpen=${(pid) => go('notes/' + pid)} onNew=${() => create(null)} onTemplate=${(e) => templateMenu(e, { nb: nbSel })} />`
-      : !note && !inTrash && nbSel !== 'fav' && !q.trim() ? html`<${Shelf} nbs=${nbs} counts=${counts} cur=${nbSel} onPick=${(bid) => { pick(bid); setBkOpen(true); }} onNew=${() => { const nb = newNotebook(); setRenaming(nb.id); pick(nb.id); }} />`
+      : !note && bkOpen && cur ? html`<${NotebookHome} nb=${cur} pages=${visible} onBack=${() => setBkOpen(false)} onOpen=${(pid) => go('notes/' + pid)} onNew=${() => create(null)} onTemplate=${(e) => templateMenu(e, { nb: nbSel })} onMenu=${(e) => ctxMenu(e, notebookMenu(cur, s, () => setRenaming(cur.id)))} />`
+      : !note && !inTrash && nbSel !== 'fav' && !q.trim() ? html`<${Shelf} nbs=${nbs} notes=${s.notes} cur=${nbSel} onPick=${(bid) => { pick(bid); setBkOpen(true); }} onMenu=${(e, b) => ctxMenu(e, notebookMenu(b, s, () => { pick(b.id); setRenaming(b.id); }))} onNew=${() => { const nb = newNotebook(); setRenaming(nb.id); pick(nb.id); }} />`
       : !note ? html`<div class="notes-empty"><${Empty} icon="note" text=${cur ? `「${cur.name}」· 选一页，或新建一页。` : '选一页，或新建一页。'}><div class="row" style="gap:8px;justify-content:center"><${Btn} small kind="primary" icon="plus" onClick=${() => create(null)}>新页面<//><${Btn} small kind="ghost" onClick=${(e) => templateMenu(e, { nb: nbSel === 'all' || nbSel === 'fav' ? 'nb-inbox' : nbSel })}>用模板…<//></div><//></div>`
       : html`<${Page} key=${note.id} note=${note} notes=${s.notes} notebooks=${nbs} onCreateChild=${() => create(note.id)} />`}
     </section>
@@ -325,34 +337,32 @@ export default function Notes({ route }) {
 }
 
 // 点开一个本子、还没选页的时候：像翻开一本书，左边是扉页，右边是目录
-// 没选页的时候：一排排书架，每个本子是一本书，点一本就翻开
-function Shelf({ nbs, counts, cur, onPick, onNew }) {
-  return html`<div class="shf-wrap"><div class="shf-h"><h2>书架</h2><small>${nbs.length} 本</small></div>
+// 没选页的时候：所有本子排成一格一格的书，点一本进去；右键可以换封面
+const nbStats = (notes, id) => { const l = notes.filter((n) => n.nb === id); return { n: l.length, last: l.reduce((m, x) => (String(x.updated || '') > m ? String(x.updated) : m), '') }; };
+function Cover({ nb, small }) {
+  return html`<span class=${'nbc ' + (nb.cover ? 'img ' : '') + (small ? 'sm' : '')} style=${'--c:' + (nb.color || '#8a8f98') + (nb.cover ? `;background-image:url(${nb.cover})` : '')}>${!nb.cover && !small && html`<span class="nbc-t">${nb.name}</span>`}</span>`;
+}
+function Shelf({ nbs, notes, cur, onPick, onMenu, onNew }) {
+  return html`<div class="shf-wrap"><div class="shf-h"><h2>本子</h2><small>${nbs.length} 本 · 右键可以换封面</small></div>
     <div class="shf">
-      ${nbs.map((b) => { const n = counts.get(b.id) || 0; return html`<div class="shf-cell" key=${b.id}><button type="button" class=${'shf-bk ' + (cur === b.id ? 'on' : '')} style=${'--c:' + (b.color || '#8a8f98') + ';--th:' + Math.min(18, 6 + Math.round(n * 1.2)) + 'px'} title=${b.name} onClick=${() => onPick(b.id)}>
-        <span class="shf-t">${b.name}</span><span class="shf-n">${n} 页</span></button></div>`; })}
-      <div class="shf-cell"><button type="button" class="shf-bk new" onClick=${onNew}><${Icon} name="plus" size=${18} /><span class="shf-n">新本子</span></button></div>
+      ${nbs.map((b) => { const st = nbStats(notes, b.id); return html`<button type="button" class=${'shf-i ' + (cur === b.id ? 'on' : '')} key=${b.id} onClick=${() => onPick(b.id)} onContextMenu=${(e) => onMenu(e, b)}>
+        <${Cover} nb=${b} /><b>${b.name}</b><small>${st.n} 页${st.last ? ' · ' + fmtShort(st.last.slice(0, 10)) : ''}</small></button>`; })}
+      <button type="button" class="shf-i new" onClick=${onNew}><span class="nbc"><${Icon} name="plus" size=${20} /></span><b>新本子</b></button>
     </div></div>`;
 }
-
-function BookOpen({ nb, pages, onBack, onOpen, onNew, onTemplate }) {
+// 点进一个本子：名字、几页、页面列表
+function NotebookHome({ nb, pages, onBack, onOpen, onNew, onTemplate, onMenu }) {
   const tops = pages.filter((n) => !n.parent || !pages.some((x) => x.id === n.parent));
   const kids = (id) => pages.filter((n) => n.parent === id).length;
-  const last = pages.reduce((m, n) => (String(n.updated || '') > m ? String(n.updated) : m), '');
   const words = pages.reduce((t, n) => t + (n.body || '').replace(/\s/g, '').length, 0);
-  return html`<div class="nbk-wrap"><button type="button" class="nbk-back" onClick=${onBack}><${Icon} name="left" size=${14} />书架</button><div class="nbk" style=${'--nbk:' + (nb.color || '#8a8f98')}>
-    <div class="nbk-page nbk-l">
-      <span class="nbk-mark"></span>
-      <div class="nbk-title"><small>笔记本</small><h2>${nb.name}</h2><i></i></div>
-      <div class="nbk-meta"><span><b>${pages.length}</b>页</span><span><b>${words > 9999 ? (words / 10000).toFixed(1) + ' 万' : words}</b>字</span>${last && html`<span><b>${last.slice(5, 10).replace('-', '.')}</b>最近在写</span>`}</div>
-    </div>
-    <div class="nbk-page nbk-r">
-      <h3>目录</h3>
-      ${tops.length === 0 ? html`<p class="nbk-none">这本还是空的，写下第一页吧。</p>` : html`<ol class="nbk-toc">${tops.slice(0, 12).map((n, i) => html`<li key=${n.id}><button type="button" onClick=${() => onOpen(n.id)}><span class="t">${noteTitle(n)}</span>${kids(n.id) > 0 && html`<em>+${kids(n.id)}</em>`}<span class="dots"></span><span class="n">${String(i + 1).padStart(2, '0')}</span></button></li>`)}</ol>`}
-      ${tops.length > 12 && html`<p class="nbk-more">还有 ${tops.length - 12} 页，在左边的列表里</p>`}
-      <div class="nbk-act"><${Btn} small kind="primary" icon="plus" onClick=${onNew}>新页面<//><${Btn} small kind="ghost" onClick=${onTemplate}>用模板…<//></div>
-    </div>
-  </div></div>`;
+  return html`<div class="nbh">
+    <button type="button" class="nbh-back" onClick=${onBack}><${Icon} name="left" size=${14} />本子</button>
+    <div class="nbh-top" onContextMenu=${onMenu}><${Cover} nb=${nb} small />
+      <div class="nbh-tt"><h1>${nb.name}</h1><small>${pages.length} 页 · ${words > 9999 ? (words / 10000).toFixed(1) + ' 万' : words} 字</small></div>
+      <div class="nbh-act"><${Btn} small kind="primary" icon="plus" onClick=${onNew}>新页面<//><${Btn} small kind="ghost" onClick=${onTemplate}>用模板…<//><${IconBtn} icon="dots" title="更多" onClick=${onMenu} /></div></div>
+    ${tops.length === 0 ? html`<p class="nbh-none">这本还是空的，写下第一页吧。</p>` : html`<div class="nbh-list">${tops.map((n) => html`<button type="button" key=${n.id} onClick=${() => onOpen(n.id)}>
+      <${Icon} name="file" size=${15} /><div><b>${noteTitle(n)}${kids(n.id) > 0 && html`<em>${kids(n.id)} 个子页</em>`}</b><p>${snippet(n, 110) || '空白页'}</p></div><small>${n.updated ? fmtShort(String(n.updated).slice(0, 10)) : ''}</small></button>`)}</div>`}
+  </div>`;
 }
 
 function TagsView({ notes }) {

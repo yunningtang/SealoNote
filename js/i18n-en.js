@@ -2974,4 +2974,11 @@ export const PATTERNS = {
 "还有 {0} 页，在左边的列表里": "{0} more pages in the list on the left",
 "{0} 本": "{0} notebooks",
 "{0} 页": "{0} pages",
+"上传封面图": "Upload cover image",
+"换封面图": "Change cover image",
+"去掉封面图": "Remove cover image",
+"封面换好了": "Cover updated",
+"这张图打不开，换一张试试": "Couldn't open that image — try another",
+"{0} 本 · 右键可以换封面": "{0} notebooks · right-click to change a cover",
+"{0} 个子页": "{0} subpages",
 };
