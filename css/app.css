@@ -6002,3 +6002,5 @@ html[data-theme="dark"] .xl-c:focus-within{outline-color:#3fbf78}
 @media(hover:hover){.vz-add:hover{background:var(--hover);color:var(--text)}}
 .xl tr.xl-brk>td{border-top:2px solid var(--line-2)}
 .xl-new .xl-i{color:var(--text-4)}
+.xl-pick .tag{cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.xl tr.xl-brk>td{border-top:1px solid var(--line)}

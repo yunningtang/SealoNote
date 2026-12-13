@@ -2,7 +2,8 @@
 // 数据还是 s.vision 里原来那四个数组，别的页面（总览、汤圆）照常读。
 import { html } from '../../vendor/preact.js';
 import { useStore, update } from '../store.js';
-import { Icon } from '../ui.js';
+import { Icon, Tag } from '../ui.js';
+import { tagColor } from '../util.js';
 import { uid, todayStr, AREAS, pickFile, imageToDataUrl } from '../util.js';
 import { ctxMenu } from '../ctx.js';
 import { askPrompt } from '../confirm.js';
@@ -34,7 +35,7 @@ export default function Vision() {
   const add = (key, make) => (val, el) => { const t = val.trim(); if (!t) return; update((d) => { d.vision[key].push({ id: uid(), ...make(t) }); }); el.value = ''; };
   // 类别：内置的几个 + 自己加过的；最后一项可以新建
   const cats = [...new Set([...AREAS, ...v.longterm.map((g) => g.area).filter(Boolean)])];
-  const catMenu = (e, g) => ctxMenu(e, [...cats.map((c) => ({ label: c, icon: g.area === c ? 'check' : 'tag', onClick: () => edit('longterm', g.id, { area: c }) })), 'sep',
+  const catMenu = (e, g) => ctxMenu(e, [...cats.map((c) => ({ label: c, icon: g.area === c ? 'check' : 'tag', color: tagColor(c)[0], onClick: () => edit('longterm', g.id, { area: c }) })), 'sep',
     { label: '新类别…', icon: 'plus', onClick: async () => { const n = await askPrompt('', '', { title: '新类别', placeholder: '比如：家庭' }); if (n && n.trim()) edit('longterm', g.id, { area: n.trim().slice(0, 12) }); } },
     ...(g.area ? [{ label: '不分类', icon: 'x', onClick: () => edit('longterm', g.id, { area: '' }) }] : [])]);
   const setImg = async (b) => { try { const f = await pickFile('image/*'); if (!f) return; const img = await imageToDataUrl(f, 1200); if (b) edit('board', b.id, { img }); else update((d) => { d.vision.board.push({ id: uid(), img, caption: '', text: '' }); }); } catch (x) { toast(x.message || '上传失败'); } };
@@ -56,7 +57,7 @@ export default function Vision() {
             <td class="xl-i">${gi + 1}</td>
             <td data-col="A" class="xl-ck"><button type="button" class=${g.done ? 'on' : ''} aria-label="完成" onClick=${() => edit('longterm', g.id, { done: !g.done })}><${Icon} name="check" size=${11} /></button></td>
             <${Cell} col="B" value=${g.title} onSave=${(t) => (t.trim() ? edit('longterm', g.id, { title: t.trim() }) : del('longterm', g))} />
-            <td data-col="C" class="xl-pick"><button type="button" class=${g.area ? '' : 'ph'} onClick=${(e) => catMenu(e, g)}><span>${g.area || '选类别'}</span><${Icon} name="down" size=${12} /></button></td>
+            <td data-col="C" class="xl-pick"><button type="button" class=${g.area ? '' : 'ph'} onClick=${(e) => catMenu(e, g)}>${g.area ? html`<${Tag} onContextMenu=${(e) => { e.preventDefault(); e.stopPropagation(); catMenu(e, g); }}>${g.area}<//>` : html`<span>选类别</span>`}<${Icon} name="down" size=${12} /></button></td>
             <${Cell} col="D" value=${g.by} placeholder="2027" onSave=${(t) => edit('longterm', g.id, { by: t.trim() })} />
             <${Cell} col="E" value=${g.note} onSave=${(t) => edit('longterm', g.id, { note: t.trim() })} /></tr>`)}
           <tr class="xl-new"><td class="xl-i">${goals.length + 1}</td><td data-col="A"></td><${Cell} col="B" span=${4} value="" placeholder="三年后的你，在做什么？" onSave=${add('longterm', (t) => ({ title: t, by: '', area: '', note: '', done: false }))} /></tr>
