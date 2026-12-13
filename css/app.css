@@ -6073,7 +6073,7 @@ html[data-skin="liquid"] .xl-wrap,html[data-skin="liquid"] .tv-cats,html[data-sk
 html[data-skin="liquid"] .bw-cta,html[data-skin="liquid"] .sugg:first-child .sugg-go,html[data-skin="liquid"][data-theme="dark"] .sugg:first-child .sugg-go{color:#fff;background:linear-gradient(160deg,#8ccbff,#4ea3f2 52%,#3b8fe6);border-color:rgba(255,255,255,.6);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.7),0 8px 18px -12px rgba(63,151,238,.7)}
 /* 森林：深冷杉绿的侧栏像林子，内容区是林间透下来的暖光（带一点米色的纸），强调色是深森林绿，点一点阳光的金 */
 html[data-tone="moss"][data-skin="glass"][data-theme="light"],html[data-tone="moss"][data-skin="glass"][data-theme="light"][data-fx]{
-  --l0:#f3f2ea;--l1:#1f3d2f;--l2:#fffefa;--l3:#ecebe0;
+  --l0:#eef4f0;--l1:#1f3d2f;--l2:#fdfefd;--l3:#e8f0eb;
   --ink:#1c2e24;--text:#22302a;--text-2:rgba(34,48,42,.86);--text-3:rgba(34,48,42,.62);--text-4:rgba(34,48,42,.42);
   --line:rgba(40,60,45,.1);--line-2:rgba(40,60,45,.18);--hover:rgba(46,107,76,.07);--hover-2:rgba(46,107,76,.13);
   --tag-bg:rgba(46,107,76,.09);--liq:rgba(46,107,76,.1);
@@ -6092,8 +6092,8 @@ html[data-tone="moss"][data-skin="glass"][data-theme="dark"],html[data-tone="mos
   --green:#6fbf92;--teal:#62bfae;
 }
 /* 右边内容区的背景是一张真的雾气森林照片（Unsplash，免费授权），上面盖一层很薄的纸色，卡片照常是实心的 */
-html[data-tone="moss"][data-theme="light"] body{background:linear-gradient(180deg,rgba(246,245,238,.3),rgba(246,245,238,.08) 60%,rgba(20,40,30,.12)),url(../assets/forest-mist.jpg) center/cover no-repeat fixed,var(--l0)}
-html[data-tone="moss"][data-theme="dark"] body{background:linear-gradient(180deg,rgba(10,18,14,.66),rgba(10,18,14,.8)),url(../assets/forest-mist.jpg) center/cover no-repeat fixed,var(--l0)}
+html[data-tone="moss"][data-theme="light"] body{background:linear-gradient(180deg,rgba(240,247,243,.22),rgba(240,247,243,.05) 60%,rgba(15,45,32,.14)),url(../assets/forest-green.jpg) center/cover no-repeat fixed,var(--l0)}
+html[data-tone="moss"][data-theme="dark"] body{background:linear-gradient(180deg,rgba(10,18,14,.66),rgba(10,18,14,.8)),url(../assets/forest-green.jpg) center/cover no-repeat fixed,var(--l0)}
 html[data-tone="moss"] .topbar{--tb-bg:transparent}
 /* 浅色下侧栏是深绿，里面的字和悬停色跟着换成浅色 */
 html[data-tone="moss"][data-skin="glass"][data-theme="light"] .side{background:linear-gradient(180deg,#25483a,#1b3629 60%,#172e23);
