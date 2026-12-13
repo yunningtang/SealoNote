@@ -170,7 +170,11 @@ function App() {
   const capture = () => { if (sealOn.current) window.dispatchEvent(new CustomEvent('seal:ask')); else setCap((v) => !v); };
   const tree = useTreeState();
   const [navOpen, setNavOpen] = useState(() => { try { return { notes: true, ...JSON.parse(localStorage.getItem('ytos.nav') || '{}') }; } catch { return { notes: true }; } });
-  const [mini, setMini] = useState(() => { try { return localStorage.getItem('ytos.side') === 'mini'; } catch { return false; } });
+  const [mini0, setMini] = useState(() => { try { return localStorage.getItem('ytos.side') === 'mini'; } catch { return false; } });
+  // 窄窗口里侧栏是抽屉：抽屉里永远是带文字的完整菜单，不用「只剩图标」的收起样式
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width:900px)').matches);
+  useEffect(() => { const mq = matchMedia('(max-width:900px)'); const h = () => setNarrow(mq.matches); mq.addEventListener('change', h); return () => mq.removeEventListener('change', h); }, []);
+  const mini = mini0 && !narrow;
   const toggleMini = () => { if (matchMedia('(max-width:900px)').matches) { setMenu(false); return; } setMini((m) => { try { localStorage.setItem('ytos.side', m ? 'full' : 'mini'); } catch {} return !m; }); };
   const toggleNav = (k) => setNavOpen((o) => { const n = { ...o, [k]: o[k] === false }; try { localStorage.setItem('ytos.nav', JSON.stringify(n)); } catch {} return n; });
   const nbOpen = (id) => navOpen['nb:' + id] !== false; // 默认全部展开；你收起过的记住（ytos.nav）

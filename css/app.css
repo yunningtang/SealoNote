@@ -5645,3 +5645,8 @@ html[data-theme="dark"] .sd-btn.main{color:#191919}
 .sd-colors button::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 0 var(--c);transition:box-shadow .2s var(--ease)}
 .sd-colors button.on::before{box-shadow:0 0 0 2px var(--bg,var(--paper)),0 0 0 3.5px var(--c)}
 .sd-colors button:active{transform:scale(.88);transition-duration:0s}
+
+/* 今天页：窗口不宽时（701–1100px）左边的待办栏跟着收窄，把地方让给日历 */
+@media(min-width:701px) and (max-width:1100px){.td{grid-template-columns:clamp(232px,31%,360px) minmax(0,1fr);gap:12px}.td-list.card{padding:14px 12px 0}}
+.mv-num{white-space:nowrap}
+@media(max-width:1100px){.tdm-month .mv-num{font-size:.8125rem}}
