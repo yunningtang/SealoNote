@@ -6092,8 +6092,8 @@ html[data-tone="moss"][data-skin="glass"][data-theme="dark"],html[data-tone="mos
   --green:#6fbf92;--teal:#62bfae;
 }
 /* 右边内容区的背景是一张真的雾气森林照片（Unsplash，免费授权），上面盖一层很薄的纸色，卡片照常是实心的 */
-html[data-tone="moss"][data-theme="light"] body{background:linear-gradient(180deg,rgba(240,247,243,.22),rgba(240,247,243,.05) 60%,rgba(15,45,32,.14)),url(../assets/forest-green.jpg) center/cover no-repeat fixed,var(--l0)}
-html[data-tone="moss"][data-theme="dark"] body{background:linear-gradient(180deg,rgba(10,18,14,.66),rgba(10,18,14,.8)),url(../assets/forest-green.jpg) center/cover no-repeat fixed,var(--l0)}
+html[data-tone="moss"][data-theme="light"] body{background:linear-gradient(180deg,rgba(240,247,243,.22),rgba(240,247,243,.05) 60%,rgba(15,45,32,.14)),url(../assets/forest-4k.jpg) center/cover no-repeat fixed,var(--l0)}
+html[data-tone="moss"][data-theme="dark"] body{background:linear-gradient(180deg,rgba(10,18,14,.66),rgba(10,18,14,.8)),url(../assets/forest-4k.jpg) center/cover no-repeat fixed,var(--l0)}
 html[data-tone="moss"] .topbar{--tb-bg:transparent}
 /* 浅色下侧栏是深绿，里面的字和悬停色跟着换成浅色 */
 html[data-tone="moss"][data-skin="glass"][data-theme="light"] .side{background:linear-gradient(180deg,#25483a,#1b3629 60%,#172e23);
