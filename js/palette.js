@@ -34,7 +34,8 @@ function Palette() {
   useLayoutEffect(() => {
     const el = ref.current; if (!el || !m) return;
     const w = el.offsetWidth, h = el.offsetHeight;
-    el.style.left = Math.max(8, Math.min(m.x, innerWidth - w - 8)) + 'px';
+    const left = Math.max(8, Math.min(m.x, innerWidth - w - 8)); el.style.left = left + 'px';
+    el.style.transformOrigin = `${Math.max(0, Math.min(w, m.x - left))}px ${m.y + h + 8 > innerHeight ? '100%' : '0'}`;
     el.style.top = (m.y + h + 8 > innerHeight ? Math.max(8, m.y - h - 8) : m.y) + 'px'; el.style.visibility = 'visible';
   }, [m]);
   if (!m) return null;

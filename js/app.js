@@ -143,7 +143,12 @@ export // 先下线的风格：样式还在，选择器里不显示，已选的�
 const HIDDEN_SKINS = new Set(['liquid', 'mac']);
 function applyTheme(t, skin, fx, glow, accent) {
   const real = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
-  document.documentElement.dataset.theme = real;
+  const root = document.documentElement;
+  if (root.dataset.theme && root.dataset.theme !== real) { // 换深浅色的那一帧关掉过渡，不然所有颜色一起渐变
+    root.dataset.themeSwitching = '1'; root.dataset.theme = real; void document.body.offsetHeight;
+    requestAnimationFrame(() => requestAnimationFrame(() => { delete root.dataset.themeSwitching; }));
+  }
+  root.dataset.theme = real;
   // 质感：lite 不给卡片和侧栏加毛玻璃（backdrop-filter 很吃 GPU，鼠标一动就重算，是卡顿的主因）；full 才开
   if (fx !== undefined) document.documentElement.dataset.fx = fx === 'full' ? 'full' : 'lite';
   if (glow !== undefined) document.documentElement.dataset.glow = glow === false ? '0' : '1';

@@ -259,7 +259,7 @@ function usePopover(open, setOpen, anchorRef) {
       const h = 330, w = 272;
       const top = r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - 6 - h) : r.bottom + 6;
       const left = Math.min(r.left, innerWidth - w - 8);
-      setPos({ top, left });
+      setPos({ top, left, o: (top < r.top ? 'bottom' : 'top') + ' left' });
     };
     place();
     const close = (e) => { if (anchorRef.current && anchorRef.current.contains(e.target)) return; if (e.target.closest && e.target.closest('.pop')) return; setOpen(false); };
@@ -286,7 +286,7 @@ export function DateInput({ value, onChange, placeholder = '选择日期', clear
   const t = _today();
   return html`<div class=${'pick ' + cls}>
     <button type="button" ref=${ref} class=${'pick-btn ' + (value ? '' : 'is-empty')} onClick=${() => setOpen(!open)}><${Icon} name="calendar" size=${13} /><span>${label}</span></button>
-    ${open && pos && createPortal(html`<div class="pop cal" style=${`top:${pos.top}px;left:${pos.left}px`}>
+    ${open && pos && createPortal(html`<div class="pop cal" style=${`top:${pos.top}px;left:${pos.left}px;transform-origin:${pos.o}`}>
       <div class="pop-h"><button type="button" class="ibtn" onClick=${() => shift(-1)}><${Icon} name="left" size=${14} /></button><b>${y} 年 ${m} 月</b><button type="button" class="ibtn" onClick=${() => shift(1)}><${Icon} name="right" size=${14} /></button></div>
       <div class="cal-grid">${['日', '一', '二', '三', '四', '五', '六'].map((w) => html`<span class="cal-w">${w}</span>`)}
         ${cells.map((d, i) => d ? html`<button type="button" key=${d} class=${'cal-d ' + (d === value ? 'sel' : '') + (d === t ? ' today' : '')} onClick=${() => { onChange(d); setOpen(false); }}>${Number(d.slice(8))}</button>` : html`<span key=${'e' + i}></span>`)}
@@ -305,7 +305,7 @@ export function Select({ value, options = [], onChange, placeholder = '—', cla
   const cur = opts.find((o) => o.v === value);
   return html`<div class=${'pick ' + cls}>
     <button type="button" ref=${ref} class=${'pick-btn ' + (cur ? '' : 'is-empty')} onClick=${() => setOpen(!open)}><span class="flex1">${cur ? cur.label : placeholder}</span><${Icon} name="down" size=${12} class="caret" /></button>
-    ${open && pos && createPortal(html`<div class="pop sel" style=${`top:${pos.top}px;left:${pos.left}px`}>
+    ${open && pos && createPortal(html`<div class="pop sel" style=${`top:${pos.top}px;left:${pos.left}px;transform-origin:${pos.o}`}>
       <div class="time-list">${clearable && html`<button type="button" class=${'time-i ' + (!value ? 'sel' : '')} onClick=${() => { onChange(''); setOpen(false); }}>${placeholder}</button>`}${opts.map((o) => html`<button type="button" key=${o.v} class=${'time-i ' + (o.v === value ? 'sel' : '')} onClick=${() => { onChange(o.v); setOpen(false); }}>${o.label}</button>`)}</div>
     </div>`, document.body)}
   </div>`;
@@ -324,7 +324,7 @@ export function TimeInput({ value, onChange, placeholder = '时间', clearable =
   const pickM = (M) => { const H = hh != null ? hh : (h != null ? h : 9); onChange(`${_pad(H)}:${_pad(M)}`); setOpen(false); };
   return html`<div class=${'pick ' + cls}>
     <button type="button" ref=${ref} class=${'pick-btn ' + (value ? '' : 'is-empty')} onClick=${() => setOpen(!open)}><${Icon} name="clock" size=${13} /><span>${value || placeholder}</span></button>
-    ${open && pos && createPortal(html`<div class="pop time" style=${`top:${pos.top}px;left:${pos.left}px`}>
+    ${open && pos && createPortal(html`<div class="pop time" style=${`top:${pos.top}px;left:${pos.left}px;transform-origin:${pos.o}`}>
       <input type="text" class="time-in" placeholder="输入如 9:30 回车" autofocus onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(e.target.value); } }} />
       <div class="time-grid">${Array.from({ length: 24 }, (_, H) => html`<button type="button" key=${H} class=${'time-h ' + ((hh != null ? hh : h) === H ? 'sel' : '')} onClick=${() => pickH(H)}>${_pad(H)}</button>`)}</div>
       <div class="time-mins">${[0, 15, 30, 45].map((M) => html`<button type="button" key=${M} class=${'time-m ' + (m === M && (hh == null || hh === h) ? 'sel' : '')} onClick=${() => pickM(M)}>:${_pad(M)}</button>`)}</div>

@@ -23,7 +23,7 @@ function Menu() {
     const w = el.offsetWidth, h = el.offsetHeight;
     const left = Math.max(8, Math.min(m.x, innerWidth - w - 8));
     const top = m.y + h + 8 > innerHeight ? Math.max(8, m.y - h) : m.y;
-    el.style.left = left + 'px'; el.style.top = top + 'px'; el.style.visibility = 'visible';
+    el.style.left = left + 'px'; el.style.top = top + 'px'; el.style.transformOrigin = `${Math.max(0, Math.min(w, m.x - left))}px ${top < m.y ? '100%' : '0'}`; el.style.visibility = 'visible';
   }, [m]);
   if (!m) return null;
   return html`<div class="ctx popmenu" ref=${ref} style=${`left:${m.x}px;top:${m.y}px;visibility:hidden`} onContextMenu=${(e) => e.preventDefault()}>
