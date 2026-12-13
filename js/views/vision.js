@@ -1,114 +1,90 @@
-import { html, useState, useMemo, useEffect } from '../../vendor/preact.js';
+// 愿景：一整页的表格。长期目标、肯定句、生命之轮、愿景板四块排在同一张表里，格子直接点进去改。
+// 数据还是 s.vision 里原来那四个数组，别的页面（总览、汤圆）照常读。
+import { html, useEffect } from '../../vendor/preact.js';
 import { useStore, update } from '../store.js';
-import { Icon, IconBtn, Btn, Card, Modal, Field, Tag, Empty, confirmDel, AutoTextarea, Select } from '../ui.js';
-import { uid, todayStr, AREAS, pickFile, imageToDataUrl, nowISO } from '../util.js';
+import { Icon } from '../ui.js';
+import { uid, todayStr, AREAS, pickFile, imageToDataUrl } from '../util.js';
 import { ctxMenu } from '../ctx.js';
-import { Splitter } from '../resize.js';
 import { askPrompt } from '../confirm.js';
-import { dragProps, dropProps } from '../dnd.js';
 import { toast } from '../nav.js';
 
 const DEFAULT_AREAS = ['学习成长', '事业', '创作', '健康', '关系', '财务', '玩乐', '精神'];
+const COLS = ['A', 'B', 'C', 'D', 'E'];
 
-function LifeWheel({ areas, onChange }) {
-  const n = areas.length, R = 100, cx = 120, cy = 120;
-  const pt = (i, r) => { const a = (Math.PI * 2 * i) / n - Math.PI / 2; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
-  const poly = areas.map((a, i) => pt(i, (a.score / 10) * R).join(',')).join(' ');
-  return html`<div class="wheel-wrap">
-    <div class="wheel"><svg viewBox="0 0 240 240">
-      ${[2, 4, 6, 8, 10].map((v) => html`<polygon points=${areas.map((_, i) => pt(i, (v / 10) * R).join(',')).join(' ')} fill="none" stroke="var(--line-2)" stroke-width="1" />`)}
-      ${areas.map((_, i) => html`<line x1=${cx} y1=${cy} x2=${pt(i, R)[0]} y2=${pt(i, R)[1]} stroke="var(--line-2)" />`)}
-      <polygon points=${poly} fill="rgba(var(--ac),.18)" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" />
-      ${areas.map((a, i) => { const [x, y] = pt(i, (a.score / 10) * R); return html`<circle cx=${x} cy=${y} r="3.5" fill="var(--blue)" />`; })}
-      ${areas.map((a, i) => { const [x, y] = pt(i, R + 16); return html`<text x=${x} y=${y} text-anchor="middle" dominant-baseline="middle" font-size="9" fill="var(--text-3)">${a.name}</text>`; })}
-    </svg></div>
-    <div class="wheel-ctl">${areas.map((a, i) => html`<div class="r"><span>${a.name}</span><input type="range" min="0" max="10" value=${a.score} style=${`--p:${a.score * 10}%`} onInput=${(e) => onChange(i, +e.target.value)} /><b>${a.score}</b></div>`)}</div>
-  </div>`;
+// 回车 / 上下键在同一列里上下走，像表格一样
+function cellKey(e) {
+  if (e.isComposing) return;
+  const dir = e.key === 'Enter' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!dir) return;
+  if (e.key === 'Enter') e.preventDefault();
+  const td = e.currentTarget.closest('td'); const col = td.dataset.col; let tr = td.parentElement;
+  e.currentTarget.blur();
+  for (;;) { tr = dir > 0 ? tr.nextElementSibling : tr.previousElementSibling; if (!tr) return; const next = tr.querySelector(`td[data-col="${col}"] input`); if (next) { next.focus(); next.select && next.select(); return; } }
+}
+// 一个格子：失焦或回车才写进去
+function Cell({ col, span, value, onSave, placeholder, type = 'text', align, list, cls = '', ...rest }) {
+  return html`<td data-col=${col} colspan=${span || 1} class=${'xl-c ' + cls}><input type=${type} value=${value == null ? '' : value} placeholder=${placeholder || ''} list=${list} style=${align ? 'text-align:' + align : ''} ...${rest}
+    onKeyDown=${cellKey} onFocus=${(e) => e.target.select()} onBlur=${(e) => { const v = e.target.value; if (v !== String(value == null ? '' : value)) onSave(v, e.target); }} /></td>`;
 }
 
 export default function Vision() {
-  const s = useStore();
-  const v = s.vision;
-  const [txt, setTxt] = useState('');
-  const [boardModal, setBoardModal] = useState(false);
-  const [bf, setBf] = useState({ img: '', caption: '', text: '' });
-  const [ltModal, setLtModal] = useState(false);
-  const [lf, setLf] = useState({ title: '', by: '', area: '' });
-  const [editAff, setEditAff] = useState(null);
+  const s = useStore(); const v = s.vision;
   const areas = v.areas.length ? v.areas : DEFAULT_AREAS.map((name) => ({ id: uid(), name, score: 5 }));
-
   useEffect(() => { if (!v.areas.length) update((d) => { d.vision.areas = areas; }); }, []);
 
-  const addStatement = () => {
-    const t = txt.trim(); if (!t) return;
-    update((d) => { d.vision.statements.push({ id: uid(), text: t, created: todayStr() }); });
-    setTxt('');
-  };
-  const addBoard = () => {
-    if (!bf.img.trim() && !bf.text.trim()) return;
-    update((d) => { d.vision.board.unshift({ id: uid(), img: bf.img.trim(), caption: bf.caption.trim(), text: bf.text.trim() }); });
-    setBf({ img: '', caption: '', text: '' }); setBoardModal(false);
-  };
-  const addLt = () => {
-    if (!lf.title.trim()) return;
-    update((d) => { d.vision.longterm.push({ id: uid(), ...lf, title: lf.title.trim(), done: false }); });
-    setLf({ title: '', by: '', area: '' }); setLtModal(false);
-  };
-  const avg = (areas.reduce((n, a) => n + a.score, 0) / areas.length).toFixed(1);
-  const delStatement = (st) => { update((d) => { d.vision.statements = d.vision.statements.filter((y) => y.id !== st.id); }); toast('已删除', { label: '撤销', onClick: () => update((d) => { d.vision.statements.push(st); }) }); };
-  const affMenu = (st) => [{ label: '编辑', icon: 'edit', onClick: () => setEditAff(st.id) }, { label: '复制文字', icon: 'layers', onClick: () => { navigator.clipboard && navigator.clipboard.writeText(st.text); toast('已复制'); } }, { label: '放到愿景板', icon: 'image', onClick: () => update((d) => { d.vision.board.unshift({ id: uid(), img: '', caption: '', text: st.text }); }) }, 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => delStatement(st) }];
-  const uploadBoard = async () => { try { const f = await pickFile('image/*'); if (!f) return; const img = await imageToDataUrl(f, 1200); setBf((x) => ({ ...x, img })); } catch (x) { toast(x.message || '上传失败'); } };
+  const edit = (key, id, patch) => update((d) => { const x = d.vision[key].find((y) => y.id === id); if (x) Object.assign(x, patch); });
+  const del = (key, item) => { update((d) => { d.vision[key] = d.vision[key].filter((y) => y.id !== item.id); }); toast('已删除', { label: '撤销', onClick: () => update((d) => { d.vision[key].push(item); }) }); };
+  const move = (key, id, dir) => update((d) => { const l = d.vision[key]; const i = l.findIndex((y) => y.id === id), j = i + dir; if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; });
+  const rowMenu = (key, item, extra = []) => (e) => ctxMenu(e, [...extra, { label: '上移', icon: 'up', onClick: () => move(key, item.id, -1) }, { label: '下移', icon: 'down', onClick: () => move(key, item.id, 1) }, 'sep', { label: '删除这一行', icon: 'trash', danger: true, onClick: () => del(key, item) }]);
+  const add = (key, make) => (val, el) => { const t = val.trim(); if (!t) return; update((d) => { d.vision[key].push({ id: uid(), ...make(t) }); }); el.value = ''; };
+  const setImg = async (b) => { try { const f = await pickFile('image/*'); if (!f) return; const img = await imageToDataUrl(f, 1200); if (b) edit('board', b.id, { img }); else update((d) => { d.vision.board.push({ id: uid(), img, caption: '', text: '' }); }); } catch (x) { toast(x.message || '上传失败'); } };
+  const imgLink = async (b) => { const u = await askPrompt('', b.img && !b.img.startsWith('data:') ? b.img : '', { title: '图片链接', placeholder: 'https://…' }); if (u != null) edit('board', b.id, { img: u.trim() }); };
 
-  return html`<div>
-    <div class="vision-grid">
-      <div class="stack">
-        <${Card} title="显化 · 肯定句" sub="总览页每天轮换显示一条">
-          <div class=${'aff-write ' + (txt.trim() ? 'has' : '')}>
-            <${AutoTextarea} value=${txt} placeholder="我正在…" rows="1" onInput=${(e) => setTxt(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addStatement(); } }} />
-            <div class="aff-write-f"><span class="flex1"></span><${Btn} small kind="primary" disabled=${!txt.trim()} onClick=${addStatement}>写下<//></div>
-          </div>
-          ${v.statements.length === 0 ? html`<${Empty} icon="sparkle" text="第一句写什么？试试：我每天都在变得更专注、更自由。" />` : html`<ol class="aff">${v.statements.map((st, idx) => html`<li key=${st.id} ...${dragProps('aff', { id: st.id })} ...${dropProps('aff', (d, { after }) => { if (d.id === st.id) return; update((dd) => { const l = dd.vision.statements; const from = l.findIndex((x) => x.id === d.id); const [mv] = l.splice(from, 1); let to = l.findIndex((x) => x.id === st.id); if (after) to++; l.splice(to, 0, mv); }); }, { position: true })} onContextMenu=${(e) => ctxMenu(e, affMenu(st), '肯定句')}>
-            <span class="aff-n">${String(idx + 1).padStart(2, '0')}</span>
-            ${editAff === st.id ? html`<${AutoTextarea} class="aff-edit" autofocus value=${st.text} onInput=${(e) => update((d) => { const x = d.vision.statements.find((y) => y.id === st.id); if (x) x.text = e.target.value; })} onBlur=${() => setEditAff(null)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); } if (e.key === 'Escape') e.target.blur(); }} />` : html`<span class="aff-t" onClick=${() => setEditAff(st.id)}>${st.text}</span>`}
-            <div class="acts"><${IconBtn} icon="dots" size=${14} title="更多…" onClick=${(e) => ctxMenu(e, affMenu(st), '肯定句')} /></div>
-          </li>`)}</ol>`}
-        <//>
-        <${Card} class="grow" title="愿景板" action=${html`<${Btn} small icon="plus" onClick=${() => setBoardModal(true)}>添加<//>`}>
-          ${v.board.length === 0 ? html`<${Empty} icon="image" text="把想去的地方、想成为的样子贴上来。" />` : html`<div class="board">${v.board.map((b) => html`<div class=${'bi ' + (b.img ? '' : 'txt')} key=${b.id} ...${dragProps('board', { id: b.id })} ...${dropProps('board', (d, { after }) => { if (d.id === b.id) return; update((dd) => { const l = dd.vision.board; const from = l.findIndex((x) => x.id === d.id); const [mv] = l.splice(from, 1); let to = l.findIndex((x) => x.id === b.id); if (after) to++; l.splice(to, 0, mv); }); }, { position: true })} onContextMenu=${(e) => ctxMenu(e, [b.img && { label: '打开图片', icon: 'external', onClick: () => window.open(b.img, '_blank', 'noopener') }, { label: '改说明', icon: 'edit', onClick: async () => { const v2 = await askPrompt('说明 / 文字', b.img ? b.caption : b.text, { title: '愿景板' }); if (v2 !== null) update((d) => { const x = d.vision.board.find((y) => y.id === b.id); if (b.img) x.caption = v2; else x.text = v2; }); } }, 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => update((d) => { d.vision.board = d.vision.board.filter((y) => y.id !== b.id); }) }], '愿景板')}>
-            ${b.img ? html`<img src=${b.img} alt=${b.caption} loading="lazy" />${b.caption && html`<div class="cap">${b.caption}</div>`}` : html`<span class="q">“</span>${b.text}<span class="q end">”</span>`}
-            <button class="ibtn del" title="更多…" onClick=${(e) => e.currentTarget.parentElement.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: e.clientX, clientY: e.clientY }))}><${Icon} name="dots" size=${13} /></button>
-          </div>`)}</div>`}
-        <//>
-      </div>
-      <${Splitter} varName="visside" min=${280} max=${640} dir=${-1} class="sp-col" />
-      <div class="stack">
-        <${Card} title="生命之轮" sub=${`此刻的平衡 · 平均 ${avg}/10`} action=${html`<${Btn} small kind="ghost" onClick=${async () => { const name = await askPrompt('领域名称', '', { title: '新领域', placeholder: '比如：创造力' }); if (name && name.trim()) update((d) => { d.vision.areas.push({ id: uid(), name: name.trim(), score: 5 }); }); }}>+ 领域<//>`}>
-          <${LifeWheel} areas=${areas} onChange=${(i, score) => update((d) => { if (!d.vision.areas.length) d.vision.areas = areas; d.vision.areas[i].score = score; })} />
-        <//>
-        <${Card} class="grow" title="长期目标" sub="一到三年内" action=${html`<${Btn} small icon="plus" onClick=${() => setLtModal(true)}>添加<//>`}>
-          ${v.longterm.length === 0 ? html`<${Empty} icon="flag" text="三年后的你，在做什么？" />` : html`<div class="lt">${v.longterm.map((g) => html`<div class=${'li ' + (g.done ? 'done' : '')} key=${g.id} ...${dragProps('lt', { id: g.id })} ...${dropProps('lt', (d, { after }) => { if (d.id === g.id) return; update((dd) => { const l = dd.vision.longterm; const from = l.findIndex((x) => x.id === d.id); const [mv] = l.splice(from, 1); let to = l.findIndex((x) => x.id === g.id); if (after) to++; l.splice(to, 0, mv); }); }, { position: true })} onContextMenu=${(e) => ctxMenu(e, [{ label: g.done ? '标为未完成' : '标为完成', icon: 'check', onClick: () => update((d) => { const x = d.vision.longterm.find((y) => y.id === g.id); x.done = !x.done; }) }, { label: '改期限', icon: 'calendar', onClick: async () => { const v2 = await askPrompt('期限', g.by, { title: '改期限', placeholder: '2027 / 30 岁前' }); if (v2 !== null) update((d) => { d.vision.longterm.find((y) => y.id === g.id).by = v2; }); } }, { label: '拆成本月目标', icon: 'target', onClick: () => update((d) => { const mk = nowISO().slice(0, 7); d.goals[mk] = d.goals[mk] || []; d.goals[mk].push({ id: uid(), title: g.title, area: g.area || '', why: '长期目标的一步', progress: 0, krs: [] }); }) }, 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => { update((d) => { d.vision.longterm = d.vision.longterm.filter((y) => y.id !== g.id); }); toast(`已删除「${g.title}」`, { label: '撤销', onClick: () => update((d) => { d.vision.longterm.push(g); }) }); } }], g.title)}>
-            <button class=${'lt-cb ' + (g.done ? 'on' : '')} onClick=${() => update((d) => { const x = d.vision.longterm.find((y) => y.id === g.id); x.done = !x.done; })}><${Icon} name="check" size=${11} /></button>
-            <b>${g.title}</b>${g.area && html`<${Tag}>${g.area}<//>`}${g.by && html`<span class="by">${g.by}</span>`}
-            <${IconBtn} class="ibtn lt-more" icon="dots" size=${14} title="更多…" onClick=${(e) => e.currentTarget.parentElement.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: e.clientX, clientY: e.clientY }))} />
-          </div>`)}</div>`}
-        <//>
-      </div>
-    </div>
-    <${Modal} open=${boardModal} onClose=${() => setBoardModal(false)} title="添加到愿景板" foot=${html`<${Btn} kind="ghost" onClick=${() => setBoardModal(false)}>取消<//><${Btn} kind="primary" onClick=${addBoard}>添加<//>`}>
-      <div class="form">
-        <${Field} label="图片"><div class="row" style="gap:8px"><${Btn} small icon="image" onClick=${uploadBoard}>上传图片<//><input class="flex1" type="url" value=${bf.img.startsWith('data:') ? '' : bf.img} placeholder="或粘贴图片链接 https://…" onInput=${(e) => setBf({ ...bf, img: e.target.value })} /></div>${bf.img && html`<div class="board-prev"><img src=${bf.img} alt="" /><button class="ibtn" title="移除" onClick=${() => setBf({ ...bf, img: '' })}><${Icon} name="x" size=${12} /></button></div>`}<//>
-        <${Field} label="说明"><input type="text" value=${bf.caption} onInput=${(e) => setBf({ ...bf, caption: e.target.value })} /><//>
-        <${Field} label="或者只写一句话（没有图片时显示为文字卡）"><input type="text" value=${bf.text} onInput=${(e) => setBf({ ...bf, text: e.target.value })} /><//>
-      </div>
-    <//>
-    <${Modal} open=${ltModal} onClose=${() => setLtModal(false)} title="长期目标" foot=${html`<${Btn} kind="ghost" onClick=${() => setLtModal(false)}>取消<//><${Btn} kind="primary" onClick=${addLt}>添加<//>`}>
-      <div class="form">
-        <${Field} label="目标"><input type="text" autofocus value=${lf.title} onInput=${(e) => setLf({ ...lf, title: e.target.value })} onKeyDown=${(e) => e.key === 'Enter' && addLt()} /><//>
-        <div class="grid2">
-          <${Field} label="期限"><input type="text" value=${lf.by} placeholder="2027 / 30 岁前" onInput=${(e) => setLf({ ...lf, by: e.target.value })} /><//>
-          <${Field} label="领域"><${Select} value=${lf.area} options=${AREAS} placeholder="—" clearable onChange=${(v) => setLf({ ...lf, area: v })} /><//>
-        </div>
-      </div>
-    <//>
-  </div>`;
+  const avg = areas.length ? (areas.reduce((n, a) => n + a.score, 0) / areas.length).toFixed(1) : '0';
+  const done = v.longterm.filter((g) => g.done).length;
+  let n = 0; const num = () => html`<th class="xl-n">${++n}</th>`;
+  const title = (label, sum) => html`<tr class="xl-sec">${num()}<td colspan="5"><b>${label}</b>${sum && html`<span>${sum}</span>`}</td></tr>`;
+  const head = (...h) => html`<tr class="xl-hd">${num()}${h.map((x) => (Array.isArray(x) ? html`<td colspan=${x[1]}>${x[0]}</td>` : html`<td>${x}</td>`))}</tr>`;
+  const gap = () => html`<tr class="xl-gap">${num()}<td colspan="5"></td></tr>`;
+
+  return html`<div class="xl-wrap"><datalist id="xl-areas">${[...new Set([...AREAS, ...areas.map((a) => a.name)])].map((a) => html`<option value=${a}></option>`)}</datalist>
+    <table class="xl">
+      <colgroup><col style="width:44px" /><col style="width:56px" /><col /><col style="width:150px" /><col style="width:150px" /><col style="width:28%" /></colgroup>
+      <thead><tr><th class="xl-n xl-corner"></th>${COLS.map((c) => html`<th>${c}</th>`)}</tr></thead>
+      <tbody>
+        ${title('长期目标', v.longterm.length ? `${done} / ${v.longterm.length} 完成` : '')}
+        ${head('完成', '目标', '领域', '期限', '备注')}
+        ${v.longterm.map((g) => html`<tr key=${g.id} class=${g.done ? 'xl-done' : ''} onContextMenu=${rowMenu('longterm', g)}>${num()}
+          <td data-col="A" class="xl-ck"><button type="button" class=${g.done ? 'on' : ''} aria-label="完成" onClick=${() => edit('longterm', g.id, { done: !g.done })}><${Icon} name="check" size=${11} /></button></td>
+          <${Cell} col="B" value=${g.title} onSave=${(t) => (t.trim() ? edit('longterm', g.id, { title: t.trim() }) : del('longterm', g))} />
+          <${Cell} col="C" value=${g.area} list="xl-areas" onSave=${(t) => edit('longterm', g.id, { area: t.trim() })} />
+          <${Cell} col="D" value=${g.by} placeholder="2027" onSave=${(t) => edit('longterm', g.id, { by: t.trim() })} />
+          <${Cell} col="E" value=${g.note} onSave=${(t) => edit('longterm', g.id, { note: t.trim() })} /></tr>`)}
+        <tr class="xl-new">${num()}<td data-col="A"></td><${Cell} col="B" span=${4} value="" placeholder="三年后的你，在做什么？" onSave=${add('longterm', (t) => ({ title: t, by: '', area: '', note: '', done: false }))} /></tr>
+        ${gap()}
+        ${title('肯定句', v.statements.length ? `${v.statements.length} 句` : '')}
+        ${head('序号', ['肯定句', 3], '写于')}
+        ${v.statements.map((st, i) => html`<tr key=${st.id} onContextMenu=${rowMenu('statements', st, [{ label: '复制文字', icon: 'copy', onClick: () => { navigator.clipboard && navigator.clipboard.writeText(st.text); toast('已复制'); } }, { label: '放到愿景板', icon: 'image', onClick: () => update((d) => { d.vision.board.push({ id: uid(), img: '', caption: '', text: st.text }); }) }, 'sep'])}>${num()}
+          <td data-col="A" class="xl-i">${i + 1}</td>
+          <${Cell} col="B" span=${3} value=${st.text} onSave=${(t) => (t.trim() ? edit('statements', st.id, { text: t.trim() }) : del('statements', st))} />
+          <td data-col="E" class="xl-ro">${st.created || ''}</td></tr>`)}
+        <tr class="xl-new">${num()}<td data-col="A"></td><${Cell} col="B" span=${4} value="" placeholder="我正在…" onSave=${add('statements', (t) => ({ text: t, created: todayStr() }))} /></tr>
+        ${gap()}
+        ${title('生命之轮', `平均 ${avg} / 10`)}
+        ${head('序号', '领域', '分数', ['0 – 10', 2])}
+        ${areas.map((a, i) => html`<tr key=${a.id} onContextMenu=${rowMenu('areas', a)}>${num()}
+          <td data-col="A" class="xl-i">${i + 1}</td>
+          <${Cell} col="B" value=${a.name} onSave=${(t) => (t.trim() ? edit('areas', a.id, { name: t.trim() }) : del('areas', a))} />
+          <${Cell} col="C" type="number" min="0" max="10" step="1" align="right" value=${a.score} onSave=${(t) => edit('areas', a.id, { score: Math.max(0, Math.min(10, Math.round(+t) || 0)) })} />
+          <td data-col="D" colspan="2" class="xl-bar" title="点一下改分数" onClick=${(e) => { const r = e.currentTarget.getBoundingClientRect(); edit('areas', a.id, { score: Math.max(0, Math.min(10, Math.round((e.clientX - r.left - 8) / (r.width - 16) * 10))) }); }}><i style=${'width:' + a.score * 10 + '%'}></i></td></tr>`)}
+        <tr class="xl-new">${num()}<td data-col="A"></td><${Cell} col="B" span=${4} value="" placeholder="新领域" onSave=${add('areas', (t) => ({ name: t, score: 5 }))} /></tr>
+        ${gap()}
+        ${title('愿景板', v.board.length ? `${v.board.length} 张` : '')}
+        ${head('图', '说明', ['一句话', 3])}
+        ${v.board.map((b) => html`<tr key=${b.id} class="xl-tall" onContextMenu=${rowMenu('board', b, [{ label: b.img ? '换一张图' : '上传图片', icon: 'upload', onClick: () => setImg(b) }, { label: '用图片链接', icon: 'link', onClick: () => imgLink(b) }, ...(b.img ? [{ label: '去掉图片', icon: 'x', onClick: () => edit('board', b.id, { img: '' }) }] : []), 'sep'])}>${num()}
+          <td data-col="A" class="xl-img"><button type="button" title=${b.img ? '换一张图' : '上传图片'} onClick=${() => setImg(b)}>${b.img ? html`<img src=${b.img} alt="" loading="lazy" />` : html`<${Icon} name="image" size=${14} />`}</button></td>
+          <${Cell} col="B" value=${b.caption} onSave=${(t) => edit('board', b.id, { caption: t.trim() })} />
+          <${Cell} col="C" span=${3} value=${b.text} onSave=${(t) => edit('board', b.id, { text: t.trim() })} /></tr>`)}
+        <tr class="xl-new">${num()}<td data-col="A" class="xl-img"><button type="button" title="上传图片" onClick=${() => setImg(null)}><${Icon} name="plus" size=${13} /></button></td><${Cell} col="B" span=${4} value="" placeholder="想去的地方、想成为的样子" onSave=${add('board', (t) => ({ img: '', caption: t, text: '' }))} /></tr>
+      </tbody>
+    </table></div>`;
 }
