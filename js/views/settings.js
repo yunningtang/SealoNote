@@ -216,7 +216,7 @@ export default function Settings() {
   const synced = s.settings.lastSync ? new Date(s.settings.lastSync).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const name = s.profile.name || (connected ? login.user.login : '') || '未命名';
   const dash = normLayout(s.settings.dash);
-  const skinAttr = (x) => (x === 'liquid' || x === 'mac' ? 'glass' : x === 'win95' ? 'xp' : x);
+  const skinAttr = (x) => (x === 'liquid' || x === 'mac' ? 'glass' : x === 'win95' ? 'xp' : x === 'aqua' ? 'liquid' : x);
   // 主题预览：鼠标移上去，整个界面先换上这个主题（只是看看，不存）；移开就回到原来的
   const [skinPv, setSkinPv] = useState('');
   const previewSkin = (v) => {
@@ -228,6 +228,7 @@ export default function Settings() {
   const skins = [
     { v: 'notion', n: '笔记', bg: '#ffffff', card: '#ffffff', ac: '#2383e2', line: 'rgba(55,53,47,.16)' },
     { v: 'glass', n: '暖白', bg: '#f7f7f5', card: '#ffffff', ac: '#37352f', line: 'rgba(55,53,47,.09)' },
+    { v: 'aqua', n: '液态玻璃', bg: 'radial-gradient(60% 60% at 15% 10%,#9fc2ff,transparent 70%),radial-gradient(60% 60% at 90% 20%,#ffb3d0,transparent 70%),radial-gradient(60% 60% at 30% 100%,#9be8d6,transparent 70%),#eef2fa', card: 'rgba(255,255,255,.55)', ac: '#2f7cf6', line: 'rgba(255,255,255,.9)' },
     { v: 'claude', n: 'Claude', bg: '#f4f1ea', card: '#faf9f5', ac: '#c96442', line: 'rgba(60,50,30,.14)' },
     { v: 'steam', n: 'Steam', bg: '#1b2838', card: '#2a475e', ac: '#66c0f4', line: 'rgba(0,0,0,.4)' },
     { v: 'strand', n: '搁浅', bg: '#0b0e11', card: '#12171c', ac: '#5ccfe6', line: 'rgba(255,255,255,.22)' },

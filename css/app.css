@@ -6008,3 +6008,41 @@ html[data-theme="dark"] .xl-c:focus-within{outline-color:#3fbf78}
 .mdate.saved{color:inherit}
 .mdate .sv-dot{display:inline-block;width:5px;height:5px;margin-left:7px;border-radius:50%;background:var(--green);vertical-align:middle;opacity:0;transform:scale(.4);transition:opacity .5s ease,transform .5s ease}
 .mdate.saved .sv-dot{opacity:.9;transform:none;transition-duration:.15s}
+/* 液态玻璃（设置里的「液态玻璃」）：在原来的基础上把玻璃做得更通透，控件按下会鼓起来，选中态是一枚会滑动的透镜 */
+html[data-skin="liquid"]{--blob5:rgba(150,120,255,.26);--lq-spring:cubic-bezier(.3,1.6,.5,1)}
+html[data-skin="liquid"][data-theme="dark"]{--blob5:rgba(130,100,255,.24)}
+html[data-skin="liquid"] body::before{background:
+  radial-gradient(42% 38% at 12% 8%,var(--blob1),transparent 70%),
+  radial-gradient(38% 36% at 88% 16%,var(--blob2),transparent 70%),
+  radial-gradient(44% 40% at 22% 92%,var(--blob3),transparent 70%),
+  radial-gradient(36% 34% at 86% 86%,var(--blob4),transparent 70%),
+  radial-gradient(40% 36% at 55% 48%,var(--blob5),transparent 72%),var(--bg);background-size:160% 160%}
+html[data-skin="liquid"][data-fx="lite"]{--blur:20px}
+html[data-skin="liquid"][data-fx="lite"] body::before{animation:none}
+/* 玻璃的边：左上一道亮边，右下一道暗一点的折射边，里面再压一圈很淡的内阴影，看起来有厚度 */
+html[data-skin="liquid"] .card{background:linear-gradient(135deg,rgba(255,255,255,.46),rgba(255,255,255,.14) 55%,rgba(255,255,255,.26))}
+html[data-skin="liquid"] .card::after{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.9),inset -1.5px -1.5px 0 rgba(255,255,255,.34),inset 0 0 0 1px rgba(255,255,255,.3),inset 0 -14px 22px -18px rgba(60,90,180,.2),inset 0 14px 20px -18px rgba(255,255,255,.9)}
+html[data-skin="liquid"][data-theme="dark"] .card::after{box-shadow:inset 1px 1px 0 rgba(255,255,255,.32),inset -1px -1px 0 rgba(255,255,255,.09),inset 0 0 0 1px rgba(255,255,255,.09),inset 0 14px 20px -18px rgba(255,255,255,.22)}
+/* 按下去鼓起来、松手弹回：按钮、分段、图标按钮 */
+html[data-skin="liquid"] .btn,html[data-skin="liquid"] .ibtn,html[data-skin="liquid"] .gbtn,html[data-skin="liquid"] .tv-send,html[data-skin="liquid"] .vz-add,html[data-skin="liquid"] .tv-opt{transition:transform .28s var(--lq-spring),background .18s,box-shadow .18s}
+@media(hover:hover){html[data-skin="liquid"] .btn:not(.ghost):hover,html[data-skin="liquid"] .vz-add:hover,html[data-skin="liquid"] .tv-opt:hover{transform:scale(1.035)}}
+html[data-skin="liquid"] .btn:active,html[data-skin="liquid"] .ibtn:active,html[data-skin="liquid"] .vz-add:active,html[data-skin="liquid"] .tv-opt:active,html[data-skin="liquid"] .tv-send:active{transform:scale(.96);transition-duration:.08s}
+/* 主按钮：有色玻璃 */
+html[data-skin="liquid"] .btn.primary,html[data-skin="liquid"] .btn.tv-dark,html[data-skin="liquid"] .tv-send{color:#fff;background:linear-gradient(160deg,color-mix(in srgb,rgb(var(--ac)) 82%,#fff),rgb(var(--ac)) 55%,color-mix(in srgb,rgb(var(--ac)) 86%,#000));border-color:rgba(255,255,255,.5);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),inset 0 -1.5px 0 rgba(0,0,0,.12),inset 0 0 0 1px rgba(255,255,255,.18),0 10px 22px -10px rgba(var(--ac),.75)}
+html[data-skin="liquid"] .tv-send:disabled{background:rgba(255,255,255,.4);color:var(--text-4);box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+/* 选中态：一枚透镜，比周围亮一点，边上有一圈折射 */
+html[data-skin="liquid"] .nav>.liq,html[data-skin="liquid"] .subnav>.liq,html[data-skin="liquid"] .seg>.liq,html[data-skin="liquid"] .nb-list>.liq,html[data-skin="liquid"] .lc-list>.liq{background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.5));box-shadow:inset 0 1.5px 0 rgba(255,255,255,1),inset 0 -1px 0 rgba(120,150,220,.22),0 0 0 1px rgba(255,255,255,.6),0 6px 14px -8px rgba(40,60,120,.35);transition-timing-function:var(--lq-spring)}
+html[data-skin="liquid"][data-theme="dark"] .nav>.liq,html[data-skin="liquid"][data-theme="dark"] .subnav>.liq,html[data-skin="liquid"][data-theme="dark"] .seg>.liq,html[data-skin="liquid"][data-theme="dark"] .nb-list>.liq,html[data-skin="liquid"][data-theme="dark"] .lc-list>.liq{background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.08));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 0 1px rgba(255,255,255,.14),0 6px 14px -8px rgba(0,0,0,.6)}
+/* 新加的那些页面也用同一块玻璃：表格、书的页面、旅行、弹出的小条 */
+html[data-skin="liquid"] .xl-wrap,html[data-skin="liquid"] .tv-cats,html[data-skin="liquid"] .tv-chips,html[data-skin="liquid"] .tv-form,html[data-skin="liquid"] .ex-plan,html[data-skin="liquid"] .ex-days,html[data-skin="liquid"] .tp-rows{background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.28));border-color:rgba(255,255,255,.7);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),0 10px 26px -16px rgba(40,60,120,.3);-webkit-backdrop-filter:blur(var(--blur)) saturate(1.8);backdrop-filter:blur(var(--blur)) saturate(1.8)}
+html[data-skin="liquid"][data-theme="dark"] .xl-wrap,html[data-skin="liquid"][data-theme="dark"] .tv-cats,html[data-skin="liquid"][data-theme="dark"] .tv-chips,html[data-skin="liquid"][data-theme="dark"] .tv-form,html[data-skin="liquid"][data-theme="dark"] .ex-plan,html[data-skin="liquid"][data-theme="dark"] .ex-days,html[data-skin="liquid"][data-theme="dark"] .tp-rows{background:linear-gradient(135deg,rgba(255,255,255,.1),rgba(255,255,255,.04));border-color:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+html[data-skin="liquid"] .xl-wrap{border-radius:20px}
+html[data-skin="liquid"] .xl thead th,html[data-skin="liquid"] .xl .xl-n{background:rgba(255,255,255,.35)}
+html[data-skin="liquid"][data-theme="dark"] .xl thead th{background:rgba(255,255,255,.06)}
+html[data-skin="liquid"] .xl-c:focus-within{background:rgba(255,255,255,.6);outline-color:rgb(var(--ac))}
+html[data-skin="liquid"] .xl-ck button.on{background:rgb(var(--ac));border-color:rgb(var(--ac))}
+html[data-skin="liquid"] .tv-form::before{display:none}
+html[data-skin="liquid"] .ex-globe{border-radius:28px;box-shadow:0 0 0 1px rgba(255,255,255,.6),0 24px 50px -28px rgba(40,60,120,.45)}
+html[data-skin="liquid"] .nbc{border-radius:6px 12px 12px 6px}
+@media(prefers-reduced-motion:reduce){html[data-skin="liquid"] .btn,html[data-skin="liquid"] .ibtn{transition:none}}
+html[data-skin="liquid"] .xl-c input,html[data-skin="liquid"][data-theme="dark"] .xl-c input{background:none!important;box-shadow:none!important;border-radius:0!important;border:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
