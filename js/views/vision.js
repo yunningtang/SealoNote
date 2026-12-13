@@ -40,25 +40,30 @@ export default function Vision() {
   const setImg = async (b) => { try { const f = await pickFile('image/*'); if (!f) return; const img = await imageToDataUrl(f, 1200); if (b) edit('board', b.id, { img }); else update((d) => { d.vision.board.push({ id: uid(), img, caption: '', text: '' }); }); } catch (x) { toast(x.message || '上传失败'); } };
   const imgLink = async (b) => { const u = await askPrompt('', b.img && !b.img.startsWith('data:') ? b.img : '', { title: '图片链接', placeholder: 'https://…' }); if (u != null) edit('board', b.id, { img: u.trim() }); };
   const done = v.longterm.filter((g) => g.done).length;
+  // 长期目标按类别排在一起（类别的先后跟菜单里一样，没分类的放最后），同一类里保持原来的先后
+  const goals = v.longterm.map((g, i) => [g, i]).sort((a, b) => { const ca = a[0].area ? cats.indexOf(a[0].area) : 999, cb = b[0].area ? cats.indexOf(b[0].area) : 999; return ca - cb || a[1] - b[1]; }).map((x) => x[0]);
+  const addBtn = (e) => { const inp = e.currentTarget.closest('section').querySelector('.xl-new input'); if (inp) { inp.scrollIntoView({ block: 'nearest' }); inp.focus(); } };
+  const plus = html`<span class="flex1"></span><button type="button" class="vz-add" onClick=${addBtn}><${Icon} name="plus" size=${13} />添加</button>`;
 
   return html`<div class="vz">
     <section>
-      <h3 class="vz-h">长期目标${v.longterm.length > 0 && html`<small>${done} / ${v.longterm.length} 完成</small>`}</h3>
+      <h3 class="vz-h">长期目标${v.longterm.length > 0 && html`<small>${done} / ${v.longterm.length} 完成</small>`}${plus}</h3>
       <div class="xl-wrap"><table class="xl">
-        <colgroup><col style="width:48px" /><col /><col style="width:130px" /><col style="width:130px" /><col style="width:28%" /></colgroup>
-        <thead><tr><th>完成</th><th>目标</th><th>类别</th><th>期限</th><th>备注</th></tr></thead>
+        <colgroup><col style="width:48px" /><col style="width:48px" /><col /><col style="width:130px" /><col style="width:130px" /><col style="width:26%" /></colgroup>
+        <thead><tr><th>序号</th><th>完成</th><th>目标</th><th>类别</th><th>期限</th><th>备注</th></tr></thead>
         <tbody>
-          ${v.longterm.map((g) => html`<tr key=${g.id} class=${g.done ? 'xl-done' : ''} onContextMenu=${rowMenu('longterm', g)}>
+          ${goals.map((g, gi) => html`<tr key=${g.id} class=${(g.done ? 'xl-done ' : '') + (gi > 0 && goals[gi - 1].area !== g.area ? 'xl-brk' : '')} onContextMenu=${rowMenu('longterm', g)}>
+            <td class="xl-i">${gi + 1}</td>
             <td data-col="A" class="xl-ck"><button type="button" class=${g.done ? 'on' : ''} aria-label="完成" onClick=${() => edit('longterm', g.id, { done: !g.done })}><${Icon} name="check" size=${11} /></button></td>
             <${Cell} col="B" value=${g.title} onSave=${(t) => (t.trim() ? edit('longterm', g.id, { title: t.trim() }) : del('longterm', g))} />
             <td data-col="C" class="xl-pick"><button type="button" class=${g.area ? '' : 'ph'} onClick=${(e) => catMenu(e, g)}><span>${g.area || '选类别'}</span><${Icon} name="down" size=${12} /></button></td>
             <${Cell} col="D" value=${g.by} placeholder="2027" onSave=${(t) => edit('longterm', g.id, { by: t.trim() })} />
             <${Cell} col="E" value=${g.note} onSave=${(t) => edit('longterm', g.id, { note: t.trim() })} /></tr>`)}
-          <tr class="xl-new"><td data-col="A"></td><${Cell} col="B" span=${4} value="" placeholder="三年后的你，在做什么？" onSave=${add('longterm', (t) => ({ title: t, by: '', area: '', note: '', done: false }))} /></tr>
+          <tr class="xl-new"><td class="xl-i">${goals.length + 1}</td><td data-col="A"></td><${Cell} col="B" span=${4} value="" placeholder="三年后的你，在做什么？" onSave=${add('longterm', (t) => ({ title: t, by: '', area: '', note: '', done: false }))} /></tr>
         </tbody></table></div>
     </section>
     <section>
-      <h3 class="vz-h">肯定句${v.statements.length > 0 && html`<small>${v.statements.length} 句</small>`}</h3>
+      <h3 class="vz-h">肯定句${v.statements.length > 0 && html`<small>${v.statements.length} 句</small>`}${plus}</h3>
       <div class="xl-wrap"><table class="xl">
         <colgroup><col style="width:48px" /><col /><col style="width:130px" /></colgroup>
         <thead><tr><th>序号</th><th>肯定句</th><th>写于</th></tr></thead>
@@ -71,7 +76,7 @@ export default function Vision() {
         </tbody></table></div>
     </section>
     <section>
-      <h3 class="vz-h">愿景板${v.board.length > 0 && html`<small>${v.board.length} 张</small>`}</h3>
+      <h3 class="vz-h">愿景板${v.board.length > 0 && html`<small>${v.board.length} 张</small>`}${plus}</h3>
       <div class="xl-wrap"><table class="xl">
         <colgroup><col style="width:72px" /><col style="width:32%" /><col /></colgroup>
         <thead><tr><th>图</th><th>说明</th><th>一句话</th></tr></thead>

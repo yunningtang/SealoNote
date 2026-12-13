@@ -5998,3 +5998,7 @@ html[data-theme="dark"] .xl-c:focus-within{outline-color:#3fbf78}
 .xl-pick button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xl-pick button.ph span{color:var(--text-4)}.xl-pick .ic{flex:none;color:var(--text-4);opacity:0}
 @media(hover:hover){.xl-pick button:hover{background:var(--hover)}.xl-pick button:hover .ic{opacity:1}}
 .xl-tall td,.xl-tall input{height:56px}.xl-img img{height:56px}
+.vz-add{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px 0 9px;border-radius:999px;border:1px solid var(--line-2);font-size:.75rem;font-weight:500;color:var(--text-2);align-self:center}
+@media(hover:hover){.vz-add:hover{background:var(--hover);color:var(--text)}}
+.xl tr.xl-brk>td{border-top:2px solid var(--line-2)}
+.xl-new .xl-i{color:var(--text-4)}
