@@ -26,7 +26,10 @@ function Sky({ kind, sunX, sunY }) {
   const night = kind === 'night' || kind === 'night-cloud';
   const clouds = kind === 'sunny' || kind === 'night' ? 1 : kind === 'partly' || kind === 'night-cloud' ? 2 : 4;
   const rain = kind === 'rain' || kind === 'storm';
-  return html`<div class="sky" aria-hidden="true">
+  // 滚出屏幕就停掉天气动画，省 GPU
+  const sky = useRef();
+  useEffect(() => { const el = sky.current; if (!el || !window.IntersectionObserver) return; const io = new IntersectionObserver(([e]) => el.classList.toggle('off', !e.isIntersecting)); io.observe(el); return () => io.disconnect(); }, []);
+  return html`<div class="sky" ref=${sky} aria-hidden="true">
     <i class="horizon"></i>
     ${(kind === 'sunny' || kind === 'partly') && html`<i class="sun" style=${`left:${sunX}%;top:${sunY}%`}><b></b></i>`}
     ${night && html`${seeded(34, (i, r) => html`<b class=${'star s' + (i % 3)} key=${i} style=${`left:${(i * 29 + r * 11) % 100}%;top:${(r * 62 + (i % 5) * 2)}%;animation-duration:${(2.5 + r * 4).toFixed(1)}s;animation-delay:${(-r * 6).toFixed(2)}s`}></b>`)}<i class="moon" style=${`left:${sunX}%;top:${sunY}%`}></i>`}

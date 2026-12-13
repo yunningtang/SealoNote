@@ -2,6 +2,7 @@
 // items: [{ label, icon?, danger?, onClick }, 'sep', { label: '...', sub: [...] }, { head: '小标题' }]
 import { html, render, useEffect, useState, useRef, useLayoutEffect } from '../vendor/preact.js';
 import { Icon } from './ui.js';
+import { ghostOut } from './exit.js';
 
 let host, current = null, setCurrent = null;
 
@@ -24,6 +25,7 @@ function Menu() {
     const left = Math.max(8, Math.min(m.x, innerWidth - w - 8));
     const top = m.y + h + 8 > innerHeight ? Math.max(8, m.y - h) : m.y;
     el.style.left = left + 'px'; el.style.top = top + 'px'; el.style.transformOrigin = `${Math.max(0, Math.min(w, m.x - left))}px ${top < m.y ? '100%' : '0'}`; el.style.visibility = 'visible';
+    return () => ghostOut(el);
   }, [m]);
   if (!m) return null;
   return html`<div class="ctx popmenu" ref=${ref} style=${`left:${m.x}px;top:${m.y}px;visibility:hidden`} onContextMenu=${(e) => e.preventDefault()}>

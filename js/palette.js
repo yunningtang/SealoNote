@@ -4,6 +4,7 @@ import { html, render, useState, useEffect, useLayoutEffect, useRef } from '../v
 import { get, update } from './store.js';
 import { TEXT_COLORS, TEXT_COLOR_NAMES, HL_COLORS, HL_NAMES } from './blocks.js';
 import { Icon } from './ui.js';
+import { ghostOut } from './exit.js';
 
 export const GRID = [
   ['#000000', '#434343', '#666666', '#999999', '#b7b7b7', '#cccccc', '#d9d9d9', '#efefef', '#f3f3f3', '#ffffff'],
@@ -37,6 +38,7 @@ function Palette() {
     const left = Math.max(8, Math.min(m.x, innerWidth - w - 8)); el.style.left = left + 'px';
     el.style.transformOrigin = `${Math.max(0, Math.min(w, m.x - left))}px ${m.y + h + 8 > innerHeight ? '100%' : '0'}`;
     el.style.top = (m.y + h + 8 > innerHeight ? Math.max(8, m.y - h - 8) : m.y) + 'px'; el.style.visibility = 'visible';
+    return () => ghostOut(el);
   }, [m]);
   if (!m) return null;
   const text = m.kind === 'text'; const cur = String(m.cur || '').toLowerCase();

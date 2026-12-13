@@ -1,5 +1,6 @@
 // Shared UI primitives: icons, cards, inputs, modal, tags.
-import { html, useEffect, useRef, useState, createPortal } from '../vendor/preact.js';
+import { html, useEffect, useLayoutEffect, useRef, useState, createPortal } from '../vendor/preact.js';
+import { ghostOut } from './exit.js';
 import { tagColor, tagKey, TAG_COLORS, TAG_COLOR_NAMES, todayStr as _today, pad as _pad, WEEKDAY_SUN as _WD, fmtDate as _fmt } from './util.js';
 import { update, renameTag, removeTag, countTag } from './store.js';
 import { ctxMenu } from './ctx.js';
@@ -186,9 +187,11 @@ export function Modal({ open, onClose, title, children, wide, foot }) {
       document.body.classList.remove('modal-open');
     };
   }, [open]);
+  const bg = useRef();
+  useLayoutEffect(() => { if (!open) return; const el = bg.current; return () => ghostOut(el); }, [open]);
   if (!open) return null;
   // 挂到 body 上：玻璃卡片的 backdrop-filter 会把 fixed 定位关在卡片里，弹窗就只能盖住那张卡
-  return createPortal(html`<div class="modal-bg" onMouseDown=${(e) => e.target === e.currentTarget && onClose()}>
+  return createPortal(html`<div class="modal-bg" ref=${bg} onMouseDown=${(e) => e.target === e.currentTarget && onClose()}>
     <div class=${'modal ' + (wide ? 'wide' : '')} role="dialog" aria-modal="true">
       <header class="modal-h"><h3>${title}</h3><${IconBtn} icon="x" title="关闭" onClick=${onClose} /></header>
       <div class="modal-b">${children}</div>
@@ -252,6 +255,8 @@ export function confirmDel() { return true; } // deletions are undoable now; irr
 
 function usePopover(open, setOpen, anchorRef) {
   const [pos, setPos] = useState(null);
+  const last = useRef(null); const keep = useRef((e) => { if (e) last.current = e; });
+  useLayoutEffect(() => { if (!open) return; return () => { ghostOut(last.current); last.current = null; }; }, [open]);
   useEffect(() => {
     if (!open) return;
     const place = () => {
@@ -259,7 +264,7 @@ function usePopover(open, setOpen, anchorRef) {
       const h = 330, w = 272;
       const top = r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - 6 - h) : r.bottom + 6;
       const left = Math.min(r.left, innerWidth - w - 8);
-      setPos({ top, left, o: (top < r.top ? 'bottom' : 'top') + ' left' });
+      setPos({ top, left, o: (top < r.top ? 'bottom' : 'top') + ' left', ref: keep.current });
     };
     place();
     const close = (e) => { if (anchorRef.current && anchorRef.current.contains(e.target)) return; if (e.target.closest && e.target.closest('.pop')) return; setOpen(false); };
@@ -286,7 +291,7 @@ export function DateInput({ value, onChange, placeholder = '选择日期', clear
   const t = _today();
   return html`<div class=${'pick ' + cls}>
     <button type="button" ref=${ref} class=${'pick-btn ' + (value ? '' : 'is-empty')} onClick=${() => setOpen(!open)}><${Icon} name="calendar" size=${13} /><span>${label}</span></button>
-    ${open && pos && createPortal(html`<div class="pop cal" style=${`top:${pos.top}px;left:${pos.left}px;transform-origin:${pos.o}`}>
+    ${open && pos && createPortal(html`<div class="pop cal" style=${`top:${pos.top}px;left:${pos.left}px;transform-origin:${pos.o}`} ref=${pos.ref}>
       <div class="pop-h"><button type="button" class="ibtn" onClick=${() => shift(-1)}><${Icon} name="left" size=${14} /></button><b>${y} 年 ${m} 月</b><button type="button" class="ibtn" onClick=${() => shift(1)}><${Icon} name="right" size=${14} /></button></div>
       <div class="cal-grid">${['日', '一', '二', '三', '四', '五', '六'].map((w) => html`<span class="cal-w">${w}</span>`)}
         ${cells.map((d, i) => d ? html`<button type="button" key=${d} class=${'cal-d ' + (d === value ? 'sel' : '') + (d === t ? ' today' : '')} onClick=${() => { onChange(d); setOpen(false); }}>${Number(d.slice(8))}</button>` : html`<span key=${'e' + i}></span>`)}
@@ -305,7 +310,7 @@ export function Select({ value, options = [], onChange, placeholder = '—', cla
   const cur = opts.find((o) => o.v === value);
   return html`<div class=${'pick ' + cls}>
     <button type="button" ref=${ref} class=${'pick-btn ' + (cur ? '' : 'is-empty')} onClick=${() => setOpen(!open)}><span class="flex1">${cur ? cur.label : placeholder}</span><${Icon} name="down" size=${12} class="caret" /></button>
-    ${open && pos && createPortal(html`<div class="pop sel" style=${`top:${pos.top}px;left:${pos.left}px;transform-origin:${pos.o}`}>
+    ${open && pos && createPortal(html`<div class="pop sel" style=${`top:${pos.top}px;left:${pos.left}px;transform-origin:${pos.o}`} ref=${pos.ref}>
       <div class="time-list">${clearable && html`<button type="button" class=${'time-i ' + (!value ? 'sel' : '')} onClick=${() => { onChange(''); setOpen(false); }}>${placeholder}</button>`}${opts.map((o) => html`<button type="button" key=${o.v} class=${'time-i ' + (o.v === value ? 'sel' : '')} onClick=${() => { onChange(o.v); setOpen(false); }}>${o.label}</button>`)}</div>
     </div>`, document.body)}
   </div>`;
@@ -324,7 +329,7 @@ export function TimeInput({ value, onChange, placeholder = '时间', clearable =
   const pickM = (M) => { const H = hh != null ? hh : (h != null ? h : 9); onChange(`${_pad(H)}:${_pad(M)}`); setOpen(false); };
   return html`<div class=${'pick ' + cls}>
     <button type="button" ref=${ref} class=${'pick-btn ' + (value ? '' : 'is-empty')} onClick=${() => setOpen(!open)}><${Icon} name="clock" size=${13} /><span>${value || placeholder}</span></button>
-    ${open && pos && createPortal(html`<div class="pop time" style=${`top:${pos.top}px;left:${pos.left}px;transform-origin:${pos.o}`}>
+    ${open && pos && createPortal(html`<div class="pop time" style=${`top:${pos.top}px;left:${pos.left}px;transform-origin:${pos.o}`} ref=${pos.ref}>
       <input type="text" class="time-in" placeholder="输入如 9:30 回车" autofocus onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(e.target.value); } }} />
       <div class="time-grid">${Array.from({ length: 24 }, (_, H) => html`<button type="button" key=${H} class=${'time-h ' + ((hh != null ? hh : h) === H ? 'sel' : '')} onClick=${() => pickH(H)}>${_pad(H)}</button>`)}</div>
       <div class="time-mins">${[0, 15, 30, 45].map((M) => html`<button type="button" key=${M} class=${'time-m ' + (m === M && (hh == null || hh === h) ? 'sel' : '')} onClick=${() => pickM(M)}>:${_pad(M)}</button>`)}</div>
