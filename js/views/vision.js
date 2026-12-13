@@ -1,10 +1,9 @@
-// 愿景：长期目标和肯定句各是一张可以直接改的表，愿景板是下面单独的一块图片墙。
+// 愿景：长期目标和肯定句各是一张可以直接改的表，愿景板各是一张可以直接改的表。
 // 数据还是 s.vision 里原来那四个数组，别的页面（总览、汤圆）照常读。
-import { html, useState } from '../../vendor/preact.js';
+import { html } from '../../vendor/preact.js';
 import { useStore, update } from '../store.js';
-import { Icon, Btn, Modal, Field, Empty } from '../ui.js';
+import { Icon } from '../ui.js';
 import { uid, todayStr, AREAS, pickFile, imageToDataUrl } from '../util.js';
-import { dragProps, dropProps } from '../dnd.js';
 import { ctxMenu } from '../ctx.js';
 import { askPrompt } from '../confirm.js';
 import { toast } from '../nav.js';
@@ -27,7 +26,6 @@ function Cell({ col, span, value, onSave, placeholder, type = 'text', align, lis
 
 export default function Vision() {
   const s = useStore(); const v = s.vision;
-  const [boardModal, setBoardModal] = useState(false); const [bf, setBf] = useState({ img: '', caption: '', text: '' });
 
   const edit = (key, id, patch) => update((d) => { const x = d.vision[key].find((y) => y.id === id); if (x) Object.assign(x, patch); });
   const del = (key, item) => { update((d) => { d.vision[key] = d.vision[key].filter((y) => y.id !== item.id); }); toast('已删除', { label: '撤销', onClick: () => update((d) => { d.vision[key].push(item); }) }); };
@@ -39,8 +37,8 @@ export default function Vision() {
   const catMenu = (e, g) => ctxMenu(e, [...cats.map((c) => ({ label: c, icon: g.area === c ? 'check' : 'tag', onClick: () => edit('longterm', g.id, { area: c }) })), 'sep',
     { label: '新类别…', icon: 'plus', onClick: async () => { const n = await askPrompt('', '', { title: '新类别', placeholder: '比如：家庭' }); if (n && n.trim()) edit('longterm', g.id, { area: n.trim().slice(0, 12) }); } },
     ...(g.area ? [{ label: '不分类', icon: 'x', onClick: () => edit('longterm', g.id, { area: '' }) }] : [])]);
-  const uploadBoard = async () => { try { const f = await pickFile('image/*'); if (!f) return; const img = await imageToDataUrl(f, 1200); setBf((x) => ({ ...x, img })); } catch (x) { toast(x.message || '上传失败'); } };
-  const addBoard = () => { if (!bf.img.trim() && !bf.text.trim()) return; update((d) => { d.vision.board.unshift({ id: uid(), img: bf.img.trim(), caption: bf.caption.trim(), text: bf.text.trim() }); }); setBf({ img: '', caption: '', text: '' }); setBoardModal(false); };
+  const setImg = async (b) => { try { const f = await pickFile('image/*'); if (!f) return; const img = await imageToDataUrl(f, 1200); if (b) edit('board', b.id, { img }); else update((d) => { d.vision.board.push({ id: uid(), img, caption: '', text: '' }); }); } catch (x) { toast(x.message || '上传失败'); } };
+  const imgLink = async (b) => { const u = await askPrompt('', b.img && !b.img.startsWith('data:') ? b.img : '', { title: '图片链接', placeholder: 'https://…' }); if (u != null) edit('board', b.id, { img: u.trim() }); };
   const done = v.longterm.filter((g) => g.done).length;
 
   return html`<div class="vz">
@@ -73,18 +71,17 @@ export default function Vision() {
         </tbody></table></div>
     </section>
     <section>
-      <h3 class="vz-h">愿景板<span class="flex1"></span><${Btn} small icon="plus" onClick=${() => setBoardModal(true)}>添加<//></h3>
-      ${v.board.length === 0 ? html`<${Empty} icon="image" text="把想去的地方、想成为的样子贴上来。" />` : html`<div class="board">${v.board.map((b) => html`<div class=${'bi ' + (b.img ? '' : 'txt')} key=${b.id} ...${dragProps('board', { id: b.id })} ...${dropProps('board', (d, { after }) => { if (d.id === b.id) return; update((dd) => { const l = dd.vision.board; const from = l.findIndex((x) => x.id === d.id); const [mv] = l.splice(from, 1); let to = l.findIndex((x) => x.id === b.id); if (after) to++; l.splice(to, 0, mv); }); }, { position: true })} onContextMenu=${(e) => ctxMenu(e, [b.img && { label: '打开图片', icon: 'external', onClick: () => window.open(b.img, '_blank', 'noopener') }, { label: '改说明', icon: 'edit', onClick: async () => { const v2 = await askPrompt('说明 / 文字', b.img ? b.caption : b.text, { title: '愿景板' }); if (v2 !== null) edit('board', b.id, b.img ? { caption: v2 } : { text: v2 }); } }, 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => del('board', b) }].filter(Boolean), '愿景板')}>
-        ${b.img ? html`<img src=${b.img} alt=${b.caption} loading="lazy" />${b.caption && html`<div class="cap">${b.caption}</div>`}` : html`<span class="q">“</span>${b.text}<span class="q end">”</span>`}
-        <button class="ibtn del" title="更多…" onClick=${(e) => e.currentTarget.parentElement.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: e.clientX, clientY: e.clientY }))}><${Icon} name="dots" size=${13} /></button>
-      </div>`)}</div>`}
+      <h3 class="vz-h">愿景板${v.board.length > 0 && html`<small>${v.board.length} 张</small>`}</h3>
+      <div class="xl-wrap"><table class="xl">
+        <colgroup><col style="width:72px" /><col style="width:32%" /><col /></colgroup>
+        <thead><tr><th>图</th><th>说明</th><th>一句话</th></tr></thead>
+        <tbody>
+          ${v.board.map((b) => html`<tr key=${b.id} class="xl-tall" onContextMenu=${rowMenu('board', b, [b.img && { label: '打开图片', icon: 'external', onClick: () => window.open(b.img, '_blank', 'noopener') }, { label: b.img ? '换一张图' : '上传图片', icon: 'upload', onClick: () => setImg(b) }, { label: '用图片链接', icon: 'link', onClick: () => imgLink(b) }, ...(b.img ? [{ label: '去掉图片', icon: 'x', onClick: () => edit('board', b.id, { img: '' }) }] : []), 'sep'].filter(Boolean))}>
+            <td data-col="A" class="xl-img"><button type="button" title=${b.img ? '换一张图' : '上传图片'} onClick=${() => setImg(b)}>${b.img ? html`<img src=${b.img} alt="" loading="lazy" />` : html`<${Icon} name="image" size=${15} />`}</button></td>
+            <${Cell} col="B" value=${b.caption} onSave=${(t) => edit('board', b.id, { caption: t.trim() })} />
+            <${Cell} col="C" value=${b.text} onSave=${(t) => edit('board', b.id, { text: t.trim() })} /></tr>`)}
+          <tr class="xl-new"><td data-col="A" class="xl-img"><button type="button" title="上传图片" onClick=${() => setImg(null)}><${Icon} name="plus" size=${13} /></button></td><${Cell} col="B" span=${2} value="" placeholder="想去的地方、想成为的样子" onSave=${add('board', (t) => ({ img: '', caption: t, text: '' }))} /></tr>
+        </tbody></table></div>
     </section>
-    <${Modal} open=${boardModal} onClose=${() => setBoardModal(false)} title="添加到愿景板" foot=${html`<${Btn} kind="ghost" onClick=${() => setBoardModal(false)}>取消<//><${Btn} kind="primary" onClick=${addBoard}>添加<//>`}>
-      <div class="form">
-        <${Field} label="图片"><div class="row" style="gap:8px"><${Btn} small icon="image" onClick=${uploadBoard}>上传图片<//><input class="flex1" type="url" value=${bf.img.startsWith('data:') ? '' : bf.img} placeholder="或粘贴图片链接 https://…" onInput=${(e) => setBf({ ...bf, img: e.target.value })} /></div>${bf.img.startsWith('data:') && html`<img src=${bf.img} alt="" style="max-height:120px;border-radius:8px;margin-top:8px" />`}<//>
-        <${Field} label="说明"><input type="text" value=${bf.caption} onInput=${(e) => setBf({ ...bf, caption: e.target.value })} /><//>
-        <${Field} label="或者只写一句话（没有图片时显示为文字卡）"><input type="text" value=${bf.text} onInput=${(e) => setBf({ ...bf, text: e.target.value })} /><//>
-      </div>
-    <//>
   </div>`;
 }
