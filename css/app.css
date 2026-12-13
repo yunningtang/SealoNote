@@ -5602,8 +5602,7 @@ html[data-theme-switching] *,html[data-theme-switching] *::before,html[data-them
 .sd-modes button.on{color:var(--text)}
 .sd-modes button::after{content:"";position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor;opacity:0;transform:scale(.4);transition:opacity .25s,transform .3s var(--ease)}
 .sd-modes button.on::after{opacity:.5;transform:none}
-.sd-modes button:disabled{opacity:.32;cursor:default}
-@media(hover:hover){.sd-modes button:not(:disabled):hover{color:var(--text-2)}.sd-modes button.on:hover{color:var(--text)}}
+@media(hover:hover){.sd-modes button:hover{color:var(--text-2)}.sd-modes button.on:hover{color:var(--text)}}
 .sd-glass{display:block;width:min(100%,340px);aspect-ratio:1;margin:-6px 0 -10px;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .5s var(--ease)}
 .sd-glass:active{transform:scale(.985);transition-duration:.12s}
 .sd-glass:focus-visible{outline:1.5px solid var(--line-2);outline-offset:-30px}

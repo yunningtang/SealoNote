@@ -1,7 +1,7 @@
 import { html, useState, useEffect, useMemo, useRef } from '../../vendor/preact.js';
 import { useStore, update, upsert, toggleTodo, removeUndo, get } from '../store.js';
 import { ctxMenu } from '../ctx.js';
-import { askPrompt } from '../confirm.js';
+import { askPrompt, askConfirm } from '../confirm.js';
 import { uid, lsGet, lsSet, nowISO } from '../util.js';
 
 
@@ -161,6 +161,14 @@ export function SandTimer({ initialTodo = '' }) {
   const rem = idle ? len * 60 : pomo.remaining();
   const begin = (once) => (mode === 'work' ? pomo.start({ label: (pst.label || '').trim(), todoId: pst.todoId, goal: (pst.goal || '').trim(), ...(once ? { once } : {}) }) : pomo.startBreak(mode));
   const tap = () => (idle ? begin() : pst.paused ? pomo.resume() : pomo.pause());
+  // 模式随时能换：休息中点「专注」就结束休息；专注中点休息要先问一句，这一轮会记下来
+  const switchMode = async (k) => {
+    if (k === mode) return;
+    if (idle) { setPick(k); return; }
+    if (pst.phase === 'break') { if (k === 'work') { pomo.stop(false); setPick('work'); } else pomo.startBreak(k); return; }
+    if (!(await askConfirm('这一轮专注先到这，记下来，然后开始休息？', { title: '切到' + MODES.find((m) => m[0] === k)[1], ok: '结束并休息', danger: false }))) return;
+    pomo.stop(true); pomo.startBreak(k);
+  };
   const toggle = () => { const v = !hide; setHide(v); lsSet('ytos.focus.hideTime', v ? '1' : ''); };
   const task = pst.todoId ? s.todos.find((t) => t.id === pst.todoId) : null;
   const rv = pst.review;
@@ -171,7 +179,7 @@ export function SandTimer({ initialTodo = '' }) {
   const setColor = (v) => update((d) => { d.settings.sandColor = v; });
   const colorMenu = (e) => ctxMenu(e, Object.entries(SAND_COLORS).map(([k, c]) => ({ label: c.name, color: c.dot, icon: color === k ? 'check' : '', onClick: () => setColor(k) })), '沙子颜色');
   return html`<section class=${'sand ' + pst.phase + ' m-' + mode + (pst.paused ? ' paused' : '')}>
-    <div class="sd-modes" role="tablist" aria-label="计时模式">${MODES.map(([k, l]) => html`<button key=${k} type="button" role="tab" aria-selected=${mode === k} class=${mode === k ? 'on' : ''} disabled=${!idle && mode !== k} onClick=${() => idle && setPick(k)}>${l}</button>`)}</div>
+    <div class="sd-modes" role="tablist" aria-label="计时模式">${MODES.map(([k, l]) => html`<button key=${k} type="button" role="tab" aria-selected=${mode === k} class=${mode === k ? 'on' : ''} onClick=${() => switchMode(k)}>${l}</button>`)}</div>
     <button type="button" class="sd-glass" onClick=${tap} onContextMenu=${colorMenu} aria-label=${idle ? '翻转沙漏，开始' + name : pst.paused ? '继续' : '暂停'} title=${idle ? '点一下，翻转沙漏开始' : pst.paused ? '点一下继续' : '点一下暂停'}>
       <${Hourglass} getFrac=${sandFrac} running=${!idle && !pst.paused} tone=${mode === 'work' ? 'work' : 'break'} runKey=${idle ? '' : pst.phase + ':' + pst.startedAt} color=${color} />
     </button>

@@ -2835,5 +2835,9 @@ export const PATTERNS = {
 "取消休息": "Cancel break",
 "沙子颜色": "Sand color",
 "沙子颜色：{0}": "Sand color: {0}",
-"沙": "Sand"
+"沙": "Sand",
+"这一轮专注先到这，记下来，然后开始休息？": "End this focus round here, log it, and start the break?",
+"切到短休息": "Switch to short break",
+"切到长休息": "Switch to long break",
+"结束并休息": "End & rest"
 };
