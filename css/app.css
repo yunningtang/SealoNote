@@ -5558,6 +5558,9 @@ html[data-skin="xp"] .bk-hero .ibtn{border-radius:9px}
 .seal-panel.big .seal-side{border-radius:22px 0 0 22px}
 .seal-panel.big .ss-top .ibtn{border-radius:11px}
 
+/* 手机「更多」面板里的列表块：面板 R 36，描边 1 + 内间距 18 → 18 */
+.more-sheet .ms-list{border-radius:18px}
+
 /* ---------- 动效手感（按 ui-animation 的检查项整理） ---------- */
 /* 可点的控件：去掉触屏上的双击缩放等待。上面拖拽类的 touch-action:none 优先级更高，不受影响 */
 a,button,select,summary,label,[role="button"]{touch-action:manipulation}
