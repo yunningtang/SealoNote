@@ -5846,3 +5846,9 @@ button.tp-row{width:100%;text-align:left}button.tp-row>span{margin-left:auto;fon
 .tv-form:not(.big)::before{content:"";position:absolute;left:-6px;right:-6px;top:-26px;bottom:-14px;z-index:-1;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--bg) 26px)}
 .tv-body{padding-bottom:28px}
 button.tp-row>span{white-space:nowrap}
+/* 弹窗：不透明的实底，不透出后面的内容 */
+.modal,html[data-skin="liquid"] .modal,html[data-fx="lite"] .modal{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--paper)}
+html[data-skin="liquid"][data-theme="dark"] .modal{background:#232840}
+.modal-bg{background:rgba(15,15,20,.36)}
+.tp-rows>button.tp-row{display:flex;width:100%;max-width:100%;margin:0;padding:10px 14px;box-sizing:border-box;border-radius:0}
+.tp-rows>button.tp-row>span{flex:1;min-width:0;margin-left:0;text-align:right;overflow:hidden;text-overflow:ellipsis}
