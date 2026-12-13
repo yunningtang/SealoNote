@@ -6091,9 +6091,10 @@ html[data-tone="moss"][data-skin="glass"][data-theme="dark"],html[data-tone="mos
   --blue:#6fbf92;--ac:111,191,146;--on-ac:#0c2117;--sel:rgba(111,191,146,.26);--link:#84cba2;
   --green:#6fbf92;--teal:#62bfae;
 }
-/* 内容区顶上一片从树冠漏下来的光 */
-html[data-tone="moss"][data-theme="light"] body{background:radial-gradient(900px 420px at 78% -8%,rgba(214,190,110,.2),transparent 70%),radial-gradient(800px 500px at 30% -10%,rgba(120,170,130,.2),transparent 70%),var(--l0);background-attachment:fixed}
-html[data-tone="moss"][data-theme="dark"] body{background:radial-gradient(900px 480px at 70% -10%,rgba(70,130,95,.2),transparent 70%),var(--l0);background-attachment:fixed}
+/* 右边内容区的背景是一张真的雾气森林照片（Unsplash，免费授权），上面盖一层很薄的纸色，卡片照常是实心的 */
+html[data-tone="moss"][data-theme="light"] body{background:linear-gradient(180deg,rgba(246,245,238,.3),rgba(246,245,238,.08) 60%,rgba(20,40,30,.12)),url(../assets/forest-mist.jpg) center/cover no-repeat fixed,var(--l0)}
+html[data-tone="moss"][data-theme="dark"] body{background:linear-gradient(180deg,rgba(10,18,14,.66),rgba(10,18,14,.8)),url(../assets/forest-mist.jpg) center/cover no-repeat fixed,var(--l0)}
+html[data-tone="moss"] .topbar{--tb-bg:transparent}
 /* 浅色下侧栏是深绿，里面的字和悬停色跟着换成浅色 */
 html[data-tone="moss"][data-skin="glass"][data-theme="light"] .side{background:linear-gradient(180deg,#25483a,#1b3629 60%,#172e23);
   --text:#eef3ea;--ink:#f4f7f0;--text-2:rgba(238,243,234,.88);--text-3:rgba(238,243,234,.66);--text-4:rgba(238,243,234,.42);
