@@ -1,4 +1,4 @@
-// 探索页的平面地图（Leaflet + CARTO / OpenStreetMap 瓦片）。接口和 globe.js 的 mountGlobe 一样，
+// 探索页的平面地图（Leaflet + OpenStreetMap 公开瓦片，备用 Esri）。接口和 globe.js 的 mountGlobe 一样，
 // 这样探索页可以在「地图 / 星球」之间换。Leaflet 只在第一次用到时才加载。
 let loading;
 function loadLeaflet() {
@@ -17,9 +17,18 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': 
 export function mountMap(el, { markers = [], onSelect } = {}) {
   let L, map, layer, tiles, dead = false, selected = null, sig = '';
   const dark = () => document.documentElement.dataset.theme === 'dark';
+  // 都是不用 key 的公开底图；第一家加载不出来就自动换下一家
+  const SOURCES = [
+    ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }],
+    ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Tiles &copy; Esri' }],
+  ];
+  let src = 0;
   const setTiles = () => {
     if (tiles) tiles.remove();
-    tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark() ? 'dark_all' : 'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`, { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
+    let ok = 0, bad = 0; const mine = src;
+    tiles = L.tileLayer(SOURCES[src][0], SOURCES[src][1]).addTo(map);
+    tiles.on('tileload', () => { ok++; });
+    tiles.on('tileerror', () => { bad++; if (!ok && bad >= 3 && mine === src && src < SOURCES.length - 1) { src++; setTiles(); } });
   };
   const fit = (animate) => {
     const pts = markers.map((m) => [m.lat, m.lng]);
@@ -51,7 +60,7 @@ export function mountMap(el, { markers = [], onSelect } = {}) {
     if (s !== sig) { const first = !sig; sig = s; fit(!first); }
   };
   const ro = new ResizeObserver(() => map && map.invalidateSize());
-  const mo = new MutationObserver(() => { if (map) { setTiles(); draw(); } });
+  const mo = new MutationObserver(() => { if (map) draw(); });
   loadLeaflet().then((lib) => {
     if (dead) return;
     L = lib;

@@ -5866,3 +5866,4 @@ html[data-skin="liquid"][data-theme="dark"] .modal{background:#232840}
 .leaflet-tooltip.mk-tip{border:0;border-radius:8px;padding:4px 9px;font:500 12px/1.3 var(--font);color:var(--text);background:var(--paper);box-shadow:0 3px 12px -4px rgba(0,0,0,.35)}.leaflet-tooltip.mk-tip::before{display:none}
 .ex-map .leaflet-control-attribution{font-size:10px;background:color-mix(in srgb,var(--paper) 70%,transparent);color:var(--text-3);border-radius:6px 0 0 0}.ex-map .leaflet-control-attribution a{color:inherit}
 .ex-map .leaflet-control-attribution{margin:0 14px 6px 0;border-radius:6px}
+html[data-theme="dark"] .ex-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.7)}
