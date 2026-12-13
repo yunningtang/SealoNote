@@ -5594,3 +5594,50 @@ html[data-theme-switching] *,html[data-theme-switching] *::before,html[data-them
 .sky.off *{animation-play-state:paused!important}
 .seal-panel.closed,.seal-panel.closed *,.seal-panel.closed *::after{animation-play-state:paused!important}
 
+
+/* ---------- 沙漏专注：没有卡片，只有一只沙漏、一行时间和几枚安静的按钮 ---------- */
+.sand{display:flex;flex-direction:column;align-items:center;text-align:center;padding:4px 12px 32px}
+.sd-modes{display:flex;gap:26px}
+.sd-modes button{position:relative;padding:8px 2px 12px;font-size:.8125rem;letter-spacing:.1em;color:var(--text-4);transition:color .25s var(--ease)}
+.sd-modes button.on{color:var(--text)}
+.sd-modes button::after{content:"";position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor;opacity:0;transform:scale(.4);transition:opacity .25s,transform .3s var(--ease)}
+.sd-modes button.on::after{opacity:.5;transform:none}
+.sd-modes button:disabled{opacity:.32;cursor:default}
+@media(hover:hover){.sd-modes button:not(:disabled):hover{color:var(--text-2)}.sd-modes button.on:hover{color:var(--text)}}
+.sd-glass{display:block;width:min(100%,340px);aspect-ratio:1;margin:-6px 0 -10px;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .5s var(--ease)}
+.sd-glass:active{transform:scale(.985);transition-duration:.12s}
+.sd-glass:focus-visible{outline:1.5px solid var(--line-2);outline-offset:-30px}
+.hg-cv{display:block;width:100%;height:100%}
+.sd-read{display:flex;flex-direction:column;align-items:center}
+.sd-time{font-size:clamp(2.6rem,4.2vw,3.3rem);font-weight:200;line-height:1;letter-spacing:.03em;font-variant-numeric:tabular-nums;font-feature-settings:"tnum";color:var(--text);padding:2px 10px;border-radius:12px;transition:opacity .4s var(--ease)}
+.sand.paused .sd-time{opacity:.42}
+.sd-show{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 12px;font-size:.75rem;letter-spacing:.06em;color:var(--text-4);border-radius:999px;transition:color .2s}
+@media(hover:hover){.sd-show:hover{color:var(--text-2)}.sd-time:hover{opacity:.7}}
+.sd-state{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px;margin-top:10px;font-size:.8125rem;letter-spacing:.06em;color:var(--text-3)}
+.sd-state .pomo-span{color:var(--text-4);letter-spacing:0;font-variant-numeric:tabular-nums}
+.sd-task{display:flex;flex-direction:column;gap:3px;margin-top:16px;max-width:340px;font-size:.9375rem;font-weight:500;line-height:1.45;color:var(--text);text-wrap:balance}
+.sd-task small{font-size:.8125rem;font-weight:400;color:var(--text-3)}
+.sd-dots{display:flex;gap:7px;margin-top:16px}
+.sd-dots i{width:5px;height:5px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--text-4);opacity:.6;transition:background-color .4s,opacity .4s}
+.sd-dots i.on{background:var(--text-3);box-shadow:none;opacity:1}
+.sd-prep{width:100%;max-width:340px;margin:22px 0 0}
+.sd-prep .tt-label{max-width:none;margin:0 0 8px;text-align:center;border-radius:999px;background:transparent}
+.sd-prep .tp-task{max-width:none;text-align:left}
+.sd-lens{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:20px}
+.sd-lens button{height:32px;padding:0 13px;border-radius:999px;font-size:.8125rem;font-variant-numeric:tabular-nums;color:var(--text-3);transition:background-color .2s,color .2s}
+.sd-lens button.on{background:var(--hover);color:var(--text)}
+@media(hover:hover){.sd-lens button:hover{color:var(--text)}}
+.sd-acts{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:22px}
+.sd-acts.wrap{flex-wrap:wrap}
+.sd-btn{height:42px;padding:0 22px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line-2);font-size:.875rem;color:var(--text-2);white-space:nowrap;transition:box-shadow .2s,color .2s,transform .16s var(--ease)}
+.sd-btn.main{background:var(--ink);color:var(--paper);box-shadow:none;font-weight:500;padding:0 28px}
+html[data-theme="dark"] .sd-btn.main{color:#191919}
+.sd-btn:active{transform:scale(.97);transition-duration:0s}
+@media(hover:hover){.sd-btn:not(.main):hover{box-shadow:inset 0 0 0 1px var(--text-4);color:var(--text)}.sd-btn.main:hover{opacity:.88}}
+.sd-cp{width:100%;max-width:420px;margin-top:24px;text-align:left}
+.sd-cp .sd-acts{justify-content:flex-start;margin-top:14px}
+.sd-cp .sd-btn{height:38px;padding:0 16px}
+.focus-page2.quiet .sand{padding-top:2vh}
+.focus-page2.quiet .sd-glass{width:min(100%,400px)}
+@media (max-width:520px){.sd-modes{gap:20px}.sd-glass{width:min(100%,300px)}.sd-acts{flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){.sd-glass,.sd-btn{transition:none}}

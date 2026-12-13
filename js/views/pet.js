@@ -325,7 +325,7 @@ export default function Pet({ preview = false, bare = false }) {
   }, [st.phase, st.count]);
   // 第一次见面：告诉你可以怎么玩（只说一次）
   useEffect(() => { if (preview || bare || !frames || (() => { try { return JSON.parse(localStorage.getItem('ytos.pet.intro')); } catch { return false; } })()) return; lsSet('ytos.pet.intro', true); const t = setTimeout(() => say('点我看下一件事，拖我换地方\n往上一甩就打开便签', 8000), 600); return () => clearTimeout(t); }, [!!frames]);
-  const pomoOn = st.phase !== 'idle'; const remain = pomoOn ? pomo.remaining() : 0; const total = (st.phase === 'break' ? st.breakLen : st.workLen) * 60; const frac = total ? Math.min(1, Math.max(0, 1 - remain / total)) : 0; const C = 2 * Math.PI * 9;
+  const pomoOn = st.phase !== 'idle'; const remain = pomoOn ? pomo.remaining() : 0; const total = pomo.total(); const frac = total ? Math.min(1, Math.max(0, 1 - remain / total)) : 0; const C = 2 * Math.PI * 9;
   const doll = html`<div class="pet-doll-w" ref=${dollW} style=${`--tilt:${tilt}deg`}><div key=${hop} class=${'pet-doll' + (hop ? ' hop' : '') + (fade ? ' fade' : '')} style=${frames && frames.w ? `width:${frames.w}px;height:${frames.h}px;aspect-ratio:${frames.w}/${frames.h}` : 'width:150px;height:110px;aspect-ratio:150/110'}><div class="pet-sq" ref=${sq}>
     ${frames ? ['idle', 'blink', 'left', 'right', 'lookL', 'lookR'].filter((k) => frames[k]).map((k) => html`<img key=${k} src=${frames[k]} class=${shown === k ? 'on' : ''} style=${frames.dx && frames.dx[k] ? `transform:translateX(${frames.dx[k]}px)` : ''} alt="" draggable="false" />`) : html`<img src=${FALLBACK} class="on" alt="" draggable="false" />`}
   </div></div></div>`;

@@ -8,7 +8,7 @@ const subs = new Set();
 let st = load();
 let timer = null;
 
-function load() { try { return { phase: 'idle', workLen: 25, breakLen: 5, count: 0, label: '', todoId: '', ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { phase: 'idle', workLen: 25, breakLen: 5, count: 0, label: '', todoId: '' }; } }
+function load() { try { return { phase: 'idle', workLen: 25, breakLen: 5, longLen: 15, count: 0, label: '', todoId: '', ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { phase: 'idle', workLen: 25, breakLen: 5, longLen: 15, count: 0, label: '', todoId: '' }; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
 function emit() { subs.forEach((f) => f(st)); }
 export function get() { return st; }
@@ -18,6 +18,18 @@ export function remaining() {
   if (st.paused) return st.remain;
   return Math.max(0, Math.round((st.endsAt - Date.now()) / 1000));
 }
+// 这一段一共多少秒（长休息、「先做 2 分钟」都算在内）；沙漏和进度条按它算比例
+export function total() {
+  if (st.phase === 'break') return (st.breakKind === 'long' ? st.longLen || 15 : st.breakLen) * 60;
+  return st.workLen * 60;
+}
+// 不取整的剩余毫秒：给沙漏这种要连续走的画面用
+export function remainMs() {
+  if (st.phase === 'idle') return st.workLen * 60000;
+  if (st.paused) return st.remain * 1000;
+  return Math.max(0, st.endsAt - Date.now());
+}
+export const LONG_EVERY = 4; // 每 4 轮专注后是一次长休息
 export function fmt(sec) { const m = Math.floor(sec / 60), s = sec % 60; return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
 
 function beep() {
@@ -46,9 +58,10 @@ function finish() {
     if (st.restoreLen) { st.workLen = st.restoreLen; st.restoreLen = 0; }
     st.count += 1; st.stepId = '';
     if (Date.now() - endMs < 90000) { beep(); notify('专注完成', `${st.label || '专注'} · ${mins} 分钟。休息一下。`); }
-    const breakEnd = endMs + st.breakLen * 60000;
+    const kind = st.count % LONG_EVERY === 0 ? 'long' : 'short';
+    const breakEnd = endMs + (kind === 'long' ? st.longLen || 15 : st.breakLen) * 60000;
     // 休息也已经过去了（电脑睡了很久）：直接回到空闲，不再响「休息结束」
-    st = breakEnd <= Date.now() ? { ...st, phase: 'idle', paused: false } : { ...st, phase: 'break', startedAt: endMs, endsAt: breakEnd, paused: false };
+    st = breakEnd <= Date.now() ? { ...st, phase: 'idle', paused: false } : { ...st, phase: 'break', breakKind: kind, startedAt: endMs, endsAt: breakEnd, paused: false };
   } else {
     beep(); notify('休息结束', '准备开始下一轮。');
     st = { ...st, phase: 'idle', paused: false };
@@ -68,6 +81,13 @@ export function start({ label, todoId, stepId, workLen, breakLen, goal, once } =
   try { if (Notification.permission === 'default') Notification.requestPermission(); } catch {}
   save(); emit(); schedule();
 }
+// 直接开始一段休息（短 / 长），不经过专注
+export function startBreak(kind = 'short') {
+  const len = kind === 'long' ? st.longLen || 15 : st.breakLen;
+  st = { ...st, phase: 'break', breakKind: kind === 'long' ? 'long' : 'short', startedAt: Date.now(), endsAt: Date.now() + len * 60000, paused: false, pausedMs: 0, pausedAt: 0 };
+  save(); emit(); schedule();
+}
+export function setLong(n) { st = { ...st, longLen: n }; save(); emit(); }
 export function pause() { if (st.phase === 'idle' || st.paused) return; st = { ...st, paused: true, remain: remaining(), pausedAt: Date.now() }; save(); emit(); schedule(); }
 export function resume() { if (!st.paused) return; st = { ...st, paused: false, endsAt: Date.now() + st.remain * 1000, pausedMs: (st.pausedMs || 0) + (st.pausedAt ? Date.now() - st.pausedAt : 0), pausedAt: 0 }; save(); emit(); schedule(); }
 export function stop(log = false) { if (log && st.phase === 'work') { finish(); return; } st = { ...st, phase: 'idle', paused: false, ...(st.restoreLen ? { workLen: st.restoreLen, restoreLen: 0 } : {}) }; save(); emit(); schedule(); }

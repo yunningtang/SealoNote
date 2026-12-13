@@ -14,6 +14,7 @@ import { BattleCard } from './battle.js';
 import { doingOf, setDoing } from '../doing.js';
 import { mainFirst, isMain } from '../quest.js';
 import { TodoModal } from './todos.js';
+import { Hourglass } from '../hourglass.js';
 
 export function usePomo() {
   const [st, set] = useState(pomo.get());
@@ -41,7 +42,7 @@ export default function Focus({ route }) {
   const all = s.sessions || [];
   const sessions = useMemo(() => sortBy(all.filter((b) => b.date === today), 'start'), [all]);
   const mins = sessions.reduce((n, b) => n + (b.mins || 0), 0);
-  useEffect(() => { document.title = st.phase === 'idle' ? '专注 · SealoNote' : `${pomo.fmt(rem)} · ${st.phase === 'break' ? '休息' : st.label || '专注'}`; return () => { document.title = 'SealoNote'; }; }, [rem, st.phase]);
+  useEffect(() => { document.title = st.phase === 'idle' ? '专注 · SealoNote' : lsGet('ytos.focus.hideTime', '') === '1' ? `${st.phase === 'break' ? '休息中' : st.label || '专注中'} · SealoNote` : `${pomo.fmt(rem)} · ${st.phase === 'break' ? '休息' : st.label || '专注'}`; return () => { document.title = 'SealoNote'; }; }, [rem, st.phase]);
   const focusedOn = useMemo(() => { const m = new Map(); sessions.forEach((b) => { if (b.todo) m.set(b.todo, (m.get(b.todo) || 0) + (b.mins || 0)); }); return m; }, [sessions]);
   const sessMenu = (e, b) => ctxMenu(e, [
     { label: b.note ? '编辑备注' : '添加备注', icon: 'edit', onClick: async () => { const v = await askPrompt('这一段做了什么、感觉如何？', b.note || '', { title: '备注' }); if (v != null) upsert('sessions', { id: b.id, note: v.trim(), updated: nowISO() }); } },
@@ -88,7 +89,7 @@ export default function Focus({ route }) {
             return html`<div class="fq-list">${main.length > 0 && html`<div class="fb-g">主线</div>${main.slice(0, 8).map(row)}`}${side.length > 0 && html`${main.length > 0 && html`<div class="fb-g">支线</div>`}${side.slice(0, 10).map(row)}`}</div>`; })()}<//>
         </div>`}
       </div>
-      <div class="fp-timer"><${PomoCard} full initialTodo=${route.query && route.query.todo} /></div>
+      <div class="fp-timer"><${SandTimer} initialTodo=${route.query && route.query.todo} /></div>
     </div>
     <${TodoModal} open=${!!editing} todo=${editing} onClose=${() => setEditing(null)} />
     ${!quiet && html`<div class="fp-today">
@@ -116,6 +117,85 @@ function GoalRow({ mins, goal }) {
     <div class="prog flex1"><i style=${`width:${pct}%`}></i></div>
     <span class=${'goal-pct ' + (pct >= 100 ? 'done' : '')}>${pct}%</span>
   </div>`;
+}
+/* ---------- 沙漏计时：专注页的主角。点沙漏开始 / 暂停 / 继续，数字可以收起来 ---------- */
+const MODES = [['work', '专注'], ['short', '短休息'], ['long', '长休息']];
+const MODE_LENS = { work: [15, 25, 45, 50], short: [3, 5, 10], long: [15, 20, 30] };
+const sandFrac = () => (pomo.get().phase === 'idle' ? 0 : pomo.remainMs() / (pomo.total() * 1000));
+// 检查点：一轮结束后问两句，写回这件事；计时结束 ≠ 任务完成。写到一半离开页面也不丢
+function Checkpoint({ rv }) {
+  const s = useStore();
+  const CP = 'ytos.pomo.cp';
+  const draft = () => { try { const d = JSON.parse(localStorage.getItem(CP) || '{}'); return d.sid === rv.sid ? d : {}; } catch { return {}; } };
+  const [note, setNote0] = useState(() => draft().note || ''); const [next, setNext0] = useState(() => draft().next || '');
+  const keep = (patch) => { try { localStorage.setItem(CP, JSON.stringify({ sid: rv.sid, note, next, ...patch })); } catch {} };
+  const setNote = (v) => { setNote0(v); keep({ note: v }); }; const setNext = (v) => { setNext0(v); keep({ next: v }); };
+  useEffect(() => { const d = draft(); setNote0(d.note || ''); setNext0(d.next || ''); }, [rv.sid]);
+  const todo = rv.todoId ? s.todos.find((t) => t.id === rv.todoId) : null; const step = todo && rv.stepId ? stepsOf(todo).find((x) => x.id === rv.stepId) : null;
+  const save = (after) => { pomo.checkpoint({ note, next, done: after === 'done', stepDone: after === 'step' }); if (after === 'again') { pomo.skip(); setTimeout(() => pomo.start({ label: rv.label, todoId: rv.todoId, goal: next.trim() }), 0); } };
+  return html`<div class="sd-cp">
+    <div class="cp-k">这一轮 ${rv.mins} 分钟${rv.label ? html` · <b>${rv.label}</b>` : ''}</div>
+    ${rv.goal && html`<div class="cp-goal">本来想推进：${rv.goal}</div>`}
+    <label class="cp-f"><span>做到哪了？</span><textarea rows="2" value=${note} placeholder="一句话就行，比如：方法部分写完前两段" onInput=${(e) => setNote(e.target.value)}></textarea></label>
+    <label class="cp-f"><span>下一步是什么？</span><input type="text" value=${next} placeholder="下次打开就从这里接着做" onInput=${(e) => setNext(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') save('break'); }} /></label>
+    <div class="sd-acts wrap">
+      <button type="button" class="sd-btn main" onClick=${() => save('again')}>记下，再来一轮</button>
+      <button type="button" class="sd-btn" onClick=${() => save('break')}>记下，先休息</button>
+      ${step && !step.done && html`<button type="button" class="sd-btn" title=${'勾掉这一步：' + step.title} onClick=${() => save('step')}>这一步做完了</button>`}
+      ${rv.todoId && html`<button type="button" class="sd-btn" title="把这件待办标为完成" onClick=${() => save('done')}>这件事做完了</button>`}
+    </div>
+    <button type="button" class="cp-skip" onClick=${() => pomo.dismissReview()}>这次不记</button>
+  </div>`;
+}
+export function SandTimer({ initialTodo = '' }) {
+  const s = useStore();
+  const pst = usePomo();
+  const [pick, setPick] = useState('work');
+  const [hide, setHide] = useState(() => lsGet('ytos.focus.hideTime', '') === '1');
+  useEffect(() => { if (initialTodo) { const t = s.todos.find((x) => x.id === initialTodo); if (t) { pomo.setLabel(t.title, t.id); pomo.setGoal((nextStep(t) || {}).title || ''); } } }, [initialTodo]);
+  const idle = pst.phase === 'idle';
+  const mode = idle ? pick : pst.phase === 'work' ? 'work' : pst.breakKind === 'long' ? 'long' : 'short';
+  const len = mode === 'work' ? pst.workLen : mode === 'short' ? pst.breakLen : pst.longLen || 15;
+  const setLen = (n) => (mode === 'work' ? pomo.setLens(n, pst.breakLen) : mode === 'short' ? pomo.setLens(pst.workLen, n) : pomo.setLong(n));
+  const custom = async () => { const max = mode === 'work' ? 180 : 60; const v = parseInt(await askPrompt(`几分钟？（1–${max}）`, String(len), { title: MODES.find((m) => m[0] === mode)[1] + '时长' }), 10); if (v >= 1 && v <= max) setLen(v); };
+  const rem = idle ? len * 60 : pomo.remaining();
+  const begin = (once) => (mode === 'work' ? pomo.start({ label: (pst.label || '').trim(), todoId: pst.todoId, goal: (pst.goal || '').trim(), ...(once ? { once } : {}) }) : pomo.startBreak(mode));
+  const tap = () => (idle ? begin() : pst.paused ? pomo.resume() : pomo.pause());
+  const toggle = () => { const v = !hide; setHide(v); lsSet('ytos.focus.hideTime', v ? '1' : ''); };
+  const task = pst.todoId ? s.todos.find((t) => t.id === pst.todoId) : null;
+  const rv = pst.review;
+  const name = MODES.find((m) => m[0] === mode)[1];
+  const state = idle ? (mode === 'work' ? '轻点沙漏，开始专注' : '轻点沙漏，休息一会儿') : pst.paused ? '已暂停 · 轻点沙漏继续' : pst.phase === 'work' ? '专注中' : name;
+  const round = (pst.count || 0) % pomo.LONG_EVERY;
+  return html`<section class=${'sand ' + pst.phase + ' m-' + mode + (pst.paused ? ' paused' : '')}>
+    <div class="sd-modes" role="tablist" aria-label="计时模式">${MODES.map(([k, l]) => html`<button key=${k} type="button" role="tab" aria-selected=${mode === k} class=${mode === k ? 'on' : ''} disabled=${!idle && mode !== k} onClick=${() => idle && setPick(k)}>${l}</button>`)}</div>
+    <button type="button" class="sd-glass" onClick=${tap} aria-label=${idle ? '翻转沙漏，开始' + name : pst.paused ? '继续' : '暂停'} title=${idle ? '点一下，翻转沙漏开始' : pst.paused ? '点一下继续' : '点一下暂停'}>
+      <${Hourglass} getFrac=${sandFrac} running=${!idle && !pst.paused} tone=${mode === 'work' ? 'work' : 'break'} runKey=${idle ? '' : pst.phase + ':' + pst.startedAt} />
+    </button>
+    <div class="sd-read">
+      ${hide ? html`<button type="button" class="sd-show" onClick=${toggle}><${Icon} name="eye" size=${13} /> 显示时间</button>`
+        : html`<button type="button" class="sd-time" title="点一下收起数字，只看沙子" aria-label=${'剩余 ' + pomo.fmt(rem) + '，点一下隐藏'} onClick=${toggle}>${pomo.fmt(rem)}</button>`}
+      <div class="sd-state" aria-live="polite">${state}${!hide && !idle && !pst.paused && html`<${Span} rem=${rem} />`}</div>
+      ${mode === 'work' && (pst.label || '').trim() && (!idle || task) && html`<div class="sd-task">${pst.label}${pst.goal && html`<small>这轮：${pst.goal}</small>`}</div>`}
+      <div class="sd-dots" title=${`每 ${pomo.LONG_EVERY} 轮专注后是一次长休息`}>${Array.from({ length: pomo.LONG_EVERY }, (_, i) => html`<i key=${i} class=${i < round ? 'on' : ''}></i>`)}</div>
+    </div>
+    ${rv ? html`<${Checkpoint} rv=${rv} key=${rv.sid} />` : idle ? html`
+      ${mode === 'work' && html`<div class="tt-prep sd-prep">
+        ${task ? html`<div class="tp-task"><span class="tp-k">现在做</span><b>${task.title}</b><button type="button" class="ibtn" title="不绑定待办" onClick=${() => { pomo.setLabel('', ''); pomo.setGoal(''); }}><${Icon} name="x" size=${13} /></button></div>`
+        : html`<input class="tt-label" type="text" value=${pst.label || ''} placeholder="这一轮推进什么？" onInput=${(e) => pomo.setLabel(e.target.value, '')} onKeyDown=${(e) => { if (e.key === 'Enter') begin(); }} />`}
+        <input class="tt-label tt-goal" type="text" value=${pst.goal || ''} placeholder="这轮最小目标（可选）" onInput=${(e) => pomo.setGoal(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') begin(); }} />
+      </div>`}
+      <div class="sd-lens" role="group" aria-label=${name + '时长'}>${MODE_LENS[mode].map((n) => html`<button key=${n} type="button" class=${len === n ? 'on' : ''} onClick=${() => setLen(n)}>${n} 分</button>`)}<button type="button" class=${MODE_LENS[mode].includes(len) ? '' : 'on'} onClick=${custom}>${MODE_LENS[mode].includes(len) ? '自定义' : len + ' 分 · 改'}</button></div>
+      <div class="sd-acts">
+        <button type="button" class="sd-btn main" onClick=${() => begin()}>${mode === 'work' ? '开始专注' : '开始休息'}</button>
+        ${mode === 'work' && html`<button type="button" class="sd-btn" title="不想开始的时候，先只做 2 分钟；到点可以停，也可以接着做" onClick=${() => begin(2)}>先做 2 分钟</button>`}
+      </div>`
+    : html`<div class="sd-acts">
+        <button type="button" class="sd-btn main" onClick=${tap}>${pst.paused ? '继续' : '暂停'}</button>
+        <button type="button" class="sd-btn" title="放弃这一段，沙漏归零（不记录）" onClick=${() => pomo.stop(false)}>重置</button>
+        ${pst.phase === 'work' ? html`<button type="button" class="sd-btn" title="这轮先到这，记一下" onClick=${() => pomo.stop(true)}>完成并记录</button>` : html`<button type="button" class="sd-btn" onClick=${() => pomo.skip()}>跳过休息</button>`}
+      </div>`}
+  </section>`;
 }
 /* ---------- the timer card, shared by the dashboard and the focus page ---------- */
 export function PomoCard({ full = false, initialTodo = '' }) {

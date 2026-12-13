@@ -133,7 +133,7 @@ export function NowCard() {
   const st = usePomo();
   if (st.phase === 'idle' && !st.review) return null;
   if (st.phase === 'idle') return html`<div class="now-card rv"><div class="nc-k">这一轮结束了</div><div class="nc-t">${st.review.label || '专注'} · ${st.review.mins} 分钟</div><div class="nc-acts"><button type="button" class="nc-main" onClick=${() => openMain('focus')}>记一下做到哪了</button><button type="button" onClick=${() => pomo.dismissReview()}>不记了</button></div></div>`;
-  const rem = pomo.remaining(); const total = (st.phase === 'break' ? st.breakLen : st.workLen) * 60; const pct = total ? Math.min(100, Math.max(0, 100 - (rem / total) * 100)) : 0;
+  const rem = pomo.remaining(); const total = pomo.total(); const pct = total ? Math.min(100, Math.max(0, 100 - (rem / total) * 100)) : 0;
   // 一行：大号剩余时间 + 状态/名字 + 三个圆图标按钮；底下一条细进度。比原来矮一半，不抢下面待办的位置
   const brk = st.phase === 'break';
   return html`<div class=${'now-card ' + st.phase + (st.paused ? ' paused' : '')}>
@@ -152,7 +152,7 @@ export function NowCard() {
 export function PomoPill({ onOpen }) {
   const st = usePomo(); if (st.phase === 'idle') return null;
   // 一个小计时环（走了多少就填多少）+ 剩余时间：一看就是番茄钟，不和优先级的小色点混
-  const rem = pomo.remaining(); const total = (st.phase === 'break' ? st.breakLen : st.workLen) * 60; const f = total ? Math.min(1, Math.max(0, 1 - rem / total)) : 0; const C = 2 * Math.PI * 5.5;
+  const rem = pomo.remaining(); const total = pomo.total(); const f = total ? Math.min(1, Math.max(0, 1 - rem / total)) : 0; const C = 2 * Math.PI * 5.5;
   return html`<button type="button" class=${'pomo-pill ' + st.phase + (st.paused ? ' paused' : '')} title=${`${st.phase === 'break' ? '休息中' : st.paused ? '暂停中' : '正在专注'}：${st.label || '专注'}（点开看）`} onClick=${onOpen}>
     <svg class="pp-ring" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" class="pp-tr" /><circle cx="7" cy="7" r="5.5" class="pp-fg" style=${`stroke-dasharray:${C};stroke-dashoffset:${C * (1 - f)}`} />${st.paused && html`<path d="M5.6 5v4M8.4 5v4" class="pp-pz" />`}</svg>
     <span>${pomo.fmt(rem)}</span>
