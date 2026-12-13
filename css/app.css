@@ -5561,6 +5561,10 @@ html[data-skin="xp"] .bk-hero .ibtn{border-radius:9px}
 /* 手机「更多」面板里的列表块：面板 R 36，描边 1 + 内间距 18 → 18 */
 .more-sheet .ms-list{border-radius:18px}
 
+/* Steam：时间选择器里的输入框跟着弹层走（R 14，d 10 → 7）；XP：笔记本行里的折叠键（R 3，d 4.5 → 3） */
+html[data-skin="steam"] .pop input.time-in{border-radius:7px}
+html[data-skin="xp"] .nb-i .nb-tg{border-radius:3px}
+
 /* ---------- 动效手感（按 ui-animation 的检查项整理） ---------- */
 /* 可点的控件：去掉触屏上的双击缩放等待。上面拖拽类的 touch-action:none 优先级更高，不受影响 */
 a,button,select,summary,label,[role="button"]{touch-action:manipulation}
