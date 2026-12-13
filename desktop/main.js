@@ -199,12 +199,26 @@ function sideBySide() {
   }
   if (!dock) return;
   mainBefore = mainBefore || { bounds: main.getNormalBounds ? main.getNormalBounds() : main.getBounds(), max: main.isMaximized() };
-  if (main.isMaximized()) main.unmaximize();
+  const wasMax = main.isMaximized();
   const x = Math.max(wa.x, Math.min(mb.x, A.x - GAP - 560));
   const right = col - GAP - x >= 560 ? col - GAP : A.x - GAP; // 让出便签那一列；让不出来就只让汤圆
   const nb = { x, y: mainBefore.max ? wa.y : Math.max(wa.y, mb.y), width: right - x, height: 0 };
   nb.height = mainBefore.max ? wa.height : Math.min(mb.height, wa.y + wa.height - nb.y);
-  main.setBounds(nb); mainShrunk = nb; // 记要求的大小：系统可能稍后才真正改好
+  mainShrunk = nb; // 记要求的大小：系统可能稍后才真正改好
+  // 先等「取消最大化」真的做完再改大小：两步连着发，系统还在还原时就被改尺寸，窗口和页面画的大小会对不上（半边空白、很卡）
+  const apply = () => {
+    if (!main || main.isDestroyed() || mainShrunk !== nb || !vis(ai)) return;
+    main.setBounds(nb);
+    setTimeout(() => { // 再核对一次，并让页面按新大小重画
+      if (!main || main.isDestroyed() || mainShrunk !== nb) return;
+      if (!main.isMaximized() && !same(main.getBounds(), nb)) main.setBounds(nb);
+      try { main.webContents.invalidate(); } catch {}
+    }, 300);
+  };
+  if (!wasMax) { apply(); return; }
+  let done = false; const go = () => { if (done) return; done = true; apply(); };
+  main.once('unmaximize', () => setTimeout(go, 80)); setTimeout(go, 700);
+  main.unmaximize();
 }
 // 关掉汤圆：主窗口、便签回到原来的样子；中途你自己挪过、调过的就不管
 function restoreMain() {
