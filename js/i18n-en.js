@@ -2968,4 +2968,8 @@ export const PATTERNS = {
 "金额（可不填）": "Amount (optional)",
 "门票与活动": "Tickets & activities",
 "免费": "Free",
+"笔记本": "Notebook",
+"这本还是空的，写下第一页吧。": "This notebook is empty — write its first page.",
+"最近在写": "last edited",
+"还有 {0} 页，在左边的列表里": "{0} more pages in the list on the left",
 };

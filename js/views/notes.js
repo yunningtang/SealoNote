@@ -315,10 +315,32 @@ export default function Notes({ route }) {
       : id === 'tags' ? html`<${TagsView} notes=${s.notes} />`
       : id === 'files' ? html`<${FilesView} notes=${s.notes} notebooks=${nbs} />`
       : trashed ? html`<div class="page"><div class="trash-bar"><${Icon} name="trash" size=${14} /><span class="flex1">这一页在「最近删除」里，${daysLeft(trashed)} 天后会自动删除。</span><${Btn} small kind="primary" icon="refresh" onClick=${() => { restorePages([trashed.id]); }}>恢复<//><${Btn} small kind="ghost danger" onClick=${async () => { if (await askConfirm('这一页将无法恢复。', { title: '彻底删除？' })) { purgePages([trashed.id]); go('notes'); } }}>彻底删除<//></div><div class="page-body"><h1 class="trash-title">${noteTitle(trashed)}</h1><div class="md" dangerouslySetInnerHTML=${{ __html: renderMd(trashed.body) }}></div></div></div>`
+      : !note && cur && !inTrash ? html`<${BookOpen} nb=${cur} pages=${visible} onOpen=${(pid) => go('notes/' + pid)} onNew=${() => create(null)} onTemplate=${(e) => templateMenu(e, { nb: nbSel })} />`
       : !note ? html`<div class="notes-empty"><${Empty} icon="note" text=${cur ? `「${cur.name}」· 选一页，或新建一页。` : '选一页，或新建一页。'}><div class="row" style="gap:8px;justify-content:center"><${Btn} small kind="primary" icon="plus" onClick=${() => create(null)}>新页面<//><${Btn} small kind="ghost" onClick=${(e) => templateMenu(e, { nb: nbSel === 'all' || nbSel === 'fav' ? 'nb-inbox' : nbSel })}>用模板…<//></div><//></div>`
       : html`<${Page} key=${note.id} note=${note} notes=${s.notes} notebooks=${nbs} onCreateChild=${() => create(note.id)} />`}
     </section>
   </div>`;
+}
+
+// 点开一个本子、还没选页的时候：像翻开一本书，左边是扉页，右边是目录
+function BookOpen({ nb, pages, onOpen, onNew, onTemplate }) {
+  const tops = pages.filter((n) => !n.parent || !pages.some((x) => x.id === n.parent));
+  const kids = (id) => pages.filter((n) => n.parent === id).length;
+  const last = pages.reduce((m, n) => (String(n.updated || '') > m ? String(n.updated) : m), '');
+  const words = pages.reduce((t, n) => t + (n.body || '').replace(/\s/g, '').length, 0);
+  return html`<div class="nbk-wrap"><div class="nbk" style=${'--nbk:' + (nb.color || '#8a8f98')}>
+    <div class="nbk-page nbk-l">
+      <span class="nbk-mark"></span>
+      <div class="nbk-title"><small>笔记本</small><h2>${nb.name}</h2><i></i></div>
+      <div class="nbk-meta"><span><b>${pages.length}</b>页</span><span><b>${words > 9999 ? (words / 10000).toFixed(1) + ' 万' : words}</b>字</span>${last && html`<span><b>${last.slice(5, 10).replace('-', '.')}</b>最近在写</span>`}</div>
+    </div>
+    <div class="nbk-page nbk-r">
+      <h3>目录</h3>
+      ${tops.length === 0 ? html`<p class="nbk-none">这本还是空的，写下第一页吧。</p>` : html`<ol class="nbk-toc">${tops.slice(0, 12).map((n, i) => html`<li key=${n.id}><button type="button" onClick=${() => onOpen(n.id)}><span class="t">${noteTitle(n)}</span>${kids(n.id) > 0 && html`<em>+${kids(n.id)}</em>`}<span class="dots"></span><span class="n">${String(i + 1).padStart(2, '0')}</span></button></li>`)}</ol>`}
+      ${tops.length > 12 && html`<p class="nbk-more">还有 ${tops.length - 12} 页，在左边的列表里</p>`}
+      <div class="nbk-act"><${Btn} small kind="primary" icon="plus" onClick=${onNew}>新页面<//><${Btn} small kind="ghost" onClick=${onTemplate}>用模板…<//></div>
+    </div>
+  </div></div>`;
 }
 
 function TagsView({ notes }) {
