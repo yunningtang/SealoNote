@@ -2822,5 +2822,6 @@ export const PATTERNS = {
 "设置城市": "Set city",
 "计时中": "Timing",
 "琥珀色为想去": "Amber = wish list",
-"搜索（Ctrl+K）": "Search (Ctrl+K)"
+"搜索（Ctrl+K）": "Search (Ctrl+K)",
+"和汤圆聊聊（单独的窗口）": "Chat with Tangyuan (separate window)"
 };

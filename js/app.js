@@ -245,7 +245,7 @@ function App() {
             </div>`}`;
         }); })()}
       </nav>
-      ${s.settings.seal === false && html`<button class="side-ai" data-tip="汤圆" title="和汤圆聊聊（全屏）" onClick=${() => { setMenu(false); window.dispatchEvent(new CustomEvent('seal:open', { detail: { mode: 'full' } })); }}><span class="side-ai-ic"><img src="assets/seal-face.png" alt="" draggable="false" /></span><span class="nl">汤圆</span><kbd class="nl">${MAC ? '⌘⇧K' : 'Ctrl+Shift+K'}</kbd></button>`}
+      ${s.settings.seal === false && html`<button class="side-ai" data-tip="汤圆" title=${window.sealonote && window.sealonote.showAI ? '和汤圆聊聊（单独的窗口）' : '和汤圆聊聊（全屏）'} onClick=${() => { setMenu(false); if (window.sealonote && window.sealonote.showAI) window.sealonote.showAI(); else window.dispatchEvent(new CustomEvent('seal:open', { detail: { mode: 'full' } })); }}><span class="side-ai-ic"><img src="assets/seal-face.png" alt="" draggable="false" /></span><span class="nl">汤圆</span><kbd class="nl">${window.sealonote && window.sealonote.showAI ? (MAC ? '⌘⇧Y' : 'Ctrl+Shift+Y') : MAC ? '⌘⇧K' : 'Ctrl+Shift+K'}</kbd></button>`}
       <${MiniPomo} />
       <a class=${'side-user ' + (route.path === 'settings' ? 'active' : '')} href="#/settings" data-tip="设置" title="设置"><span class="side-avatar">${s.profile.avatar ? html`<img src=${s.profile.avatar} alt="" />` : (s.profile.name || 'R')[0]}</span><span class="flex1 nl"><b>${s.profile.name}</b><small>${s.settings.lastSync ? '已同步 ' + new Date(s.settings.lastSync).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '本地存储'}</small></span><${Icon} name="settings" size=${15} class="su-gear nl" /></a>
     </aside>
