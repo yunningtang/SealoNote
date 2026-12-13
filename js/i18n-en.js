@@ -2997,4 +2997,5 @@ export const PATTERNS = {
 "新类别": "New category",
 "比如：家庭": "e.g. Family",
   '松绿': 'Moss',
+  '森林': 'Forest',
 };

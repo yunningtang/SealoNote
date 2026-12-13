@@ -229,7 +229,7 @@ export default function Settings() {
     { v: 'notion', n: '笔记', bg: '#ffffff', card: '#ffffff', ac: '#2383e2', line: 'rgba(55,53,47,.16)' },
     { v: 'glass', n: '暖白', bg: '#f7f7f5', card: '#ffffff', ac: '#37352f', line: 'rgba(55,53,47,.09)' },
     { v: 'aqua', n: '液态玻璃', bg: 'radial-gradient(60% 60% at 15% 10%,#bfe0ff,transparent 70%),radial-gradient(60% 60% at 90% 20%,#ffffff,transparent 70%),radial-gradient(60% 60% at 30% 100%,#cfeafc,transparent 70%),#f3f8fe', card: 'rgba(255,255,255,.7)', ac: '#4ea3f2', line: 'rgba(255,255,255,.95)' },
-    { v: 'moss', n: '松绿', bg: '#f1f8f4', card: '#ffffff', ac: '#18a56c', line: 'rgba(20,60,40,.12)' },
+    { v: 'moss', n: '森林', bg: 'linear-gradient(90deg,#1f3d2f 0 30%,#f3f2ea 30%)', card: '#fffefa', ac: '#2e6b4c', line: 'rgba(40,60,45,.14)' },
     { v: 'claude', n: 'Claude', bg: '#f4f1ea', card: '#faf9f5', ac: '#c96442', line: 'rgba(60,50,30,.14)' },
     { v: 'steam', n: 'Steam', bg: '#1b2838', card: '#2a475e', ac: '#66c0f4', line: 'rgba(0,0,0,.4)' },
     { v: 'strand', n: '搁浅', bg: '#0b0e11', card: '#12171c', ac: '#5ccfe6', line: 'rgba(255,255,255,.22)' },

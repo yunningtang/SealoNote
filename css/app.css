@@ -6071,28 +6071,36 @@ html[data-skin="liquid"][data-theme="dark"] .btn.primary,html[data-skin="liquid"
 html[data-skin="liquid"] .nav>.liq,html[data-skin="liquid"] .subnav>.liq,html[data-skin="liquid"] .seg>.liq,html[data-skin="liquid"] .nb-list>.liq,html[data-skin="liquid"] .lc-list>.liq{box-shadow:inset 0 1.5px 0 rgba(255,255,255,1),inset 0 -1px 0 rgba(110,170,235,.2),0 0 0 1px rgba(255,255,255,.7),0 6px 14px -8px rgba(60,120,190,.3)}
 html[data-skin="liquid"] .xl-wrap,html[data-skin="liquid"] .tv-cats,html[data-skin="liquid"] .tv-chips,html[data-skin="liquid"] .tv-form,html[data-skin="liquid"] .ex-plan,html[data-skin="liquid"] .ex-days,html[data-skin="liquid"] .tp-rows{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),0 10px 26px -16px rgba(60,120,190,.24)}
 html[data-skin="liquid"] .bw-cta,html[data-skin="liquid"] .sugg:first-child .sugg-go,html[data-skin="liquid"][data-theme="dark"] .sugg:first-child .sugg-go{color:#fff;background:linear-gradient(160deg,#8ccbff,#4ea3f2 52%,#3b8fe6);border-color:rgba(255,255,255,.6);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.7),0 8px 18px -12px rgba(63,151,238,.7)}
-/* 松绿：干净的白底，只带一点点薄荷气；文字是中性的深色，强调色是清爽的翠绿 */
+/* 森林：深冷杉绿的侧栏像林子，内容区是林间透下来的暖光（带一点米色的纸），强调色是深森林绿，点一点阳光的金 */
 html[data-tone="moss"][data-skin="glass"][data-theme="light"],html[data-tone="moss"][data-skin="glass"][data-theme="light"][data-fx]{
-  --l0:#f5faf7;--l1:#f1f8f4;--l2:#ffffff;--l3:#eef6f1;
-  --ink:#17201b;--text:#1c2420;--text-2:rgba(28,36,32,.86);--text-3:rgba(28,36,32,.62);--text-4:rgba(28,36,32,.42);
-  --line:rgba(20,60,40,.08);--line-2:rgba(20,60,40,.15);--hover:rgba(24,160,105,.07);--hover-2:rgba(24,160,105,.13);
-  --tag-bg:rgba(24,160,105,.09);--liq:rgba(24,160,105,.1);
-  --blue:#18a56c;--ac:24,165,108;--on-ac:#ffffff;--sel:rgba(24,165,108,.18);--link:#12905d;
-  --green:#18a56c;--teal:#149c8c;
-  --glass-edge:rgba(20,60,40,.08);--glass-edge-h:rgba(20,60,40,.15);
-  --glass-shadow:0 1px 2px rgba(20,70,45,.04),0 8px 22px -12px rgba(20,90,60,.12);--glass-shadow-h:0 1px 2px rgba(20,70,45,.05),0 16px 36px -18px rgba(20,90,60,.22);
+  --l0:#f3f2ea;--l1:#1f3d2f;--l2:#fffefa;--l3:#ecebe0;
+  --ink:#1c2e24;--text:#22302a;--text-2:rgba(34,48,42,.86);--text-3:rgba(34,48,42,.62);--text-4:rgba(34,48,42,.42);
+  --line:rgba(40,60,45,.1);--line-2:rgba(40,60,45,.18);--hover:rgba(46,107,76,.07);--hover-2:rgba(46,107,76,.13);
+  --tag-bg:rgba(46,107,76,.09);--liq:rgba(46,107,76,.1);
+  --blue:#2e6b4c;--ac:46,107,76;--on-ac:#ffffff;--sel:rgba(46,107,76,.2);--link:#2a6648;
+  --green:#2e6b4c;--teal:#2f7f73;--amber:#c08a2b;
+  --glass-edge:rgba(40,60,45,.09);--glass-edge-h:rgba(40,60,45,.17);
+  --glass-shadow:0 1px 2px rgba(30,50,36,.05),0 8px 22px -12px rgba(30,60,40,.16);--glass-shadow-h:0 1px 2px rgba(30,50,36,.06),0 16px 36px -18px rgba(30,60,40,.26);
   --shadow:var(--glass-shadow);--shadow-h:var(--glass-shadow-h);
-  --pop:0 0 0 1px rgba(20,70,45,.06),0 4px 10px -4px rgba(20,70,45,.1),0 18px 40px -14px rgba(20,90,60,.22);
+  --pop:0 0 0 1px rgba(30,50,36,.07),0 4px 10px -4px rgba(30,50,36,.12),0 18px 40px -14px rgba(30,60,40,.26);
 }
 html[data-tone="moss"][data-skin="glass"][data-theme="dark"],html[data-tone="moss"][data-skin="glass"][data-theme="dark"][data-fx]{
-  --l0:#0e1211;--l1:#111615;--l2:#161c1a;--l3:#1c2321;
-  --ink:#eef3f0;--text:#e8edea;--text-2:#cfd6d2;--text-3:#96a09b;--text-4:#656e6a;
-  --hover:rgba(74,222,154,.08);--hover-2:rgba(74,222,154,.14);--tag-bg:rgba(74,222,154,.1);--liq:rgba(74,222,154,.12);
-  --blue:#4ad69a;--ac:74,214,154;--on-ac:#06261a;--sel:rgba(74,214,154,.26);--link:#62dfa8;
-  --green:#4ad69a;--teal:#4fd0bd;
+  --l0:#0e1512;--l1:#0b110e;--l2:#15201b;--l3:#1b2822;
+  --ink:#e9f0ea;--text:#e3ebe5;--text-2:#cbd6ce;--text-3:#93a399;--text-4:#62726a;
+  --line:rgba(190,230,205,.09);--line-2:rgba(190,230,205,.17);--hover:rgba(120,190,150,.09);--hover-2:rgba(120,190,150,.15);--tag-bg:rgba(120,190,150,.11);--liq:rgba(120,190,150,.12);
+  --blue:#6fbf92;--ac:111,191,146;--on-ac:#0c2117;--sel:rgba(111,191,146,.26);--link:#84cba2;
+  --green:#6fbf92;--teal:#62bfae;
 }
-html[data-tone="moss"] .btn.primary,html[data-tone="moss"] .bw-cta,html[data-tone="moss"] .sugg:first-child .sugg-go,html[data-tone="moss"] .btn.tv-dark,html[data-tone="moss"] .tv-send{background:linear-gradient(160deg,#3cc98d,#18a56c);color:#fff;border-color:transparent;box-shadow:0 8px 18px -12px rgba(24,165,108,.7)}
-html[data-tone="moss"][data-theme="dark"] .btn.primary,html[data-tone="moss"][data-theme="dark"] .bw-cta,html[data-tone="moss"][data-theme="dark"] .sugg:first-child .sugg-go,html[data-tone="moss"][data-theme="dark"] .btn.tv-dark,html[data-tone="moss"][data-theme="dark"] .tv-send{background:#4ad69a;color:#06261a;box-shadow:none}
-html[data-tone="moss"] .nav a.active{color:var(--link)}
+/* 内容区顶上一片从树冠漏下来的光 */
+html[data-tone="moss"][data-theme="light"] body{background:radial-gradient(900px 420px at 78% -8%,rgba(214,190,110,.2),transparent 70%),radial-gradient(800px 500px at 30% -10%,rgba(120,170,130,.2),transparent 70%),var(--l0);background-attachment:fixed}
+html[data-tone="moss"][data-theme="dark"] body{background:radial-gradient(900px 480px at 70% -10%,rgba(70,130,95,.2),transparent 70%),var(--l0);background-attachment:fixed}
+/* 浅色下侧栏是深绿，里面的字和悬停色跟着换成浅色 */
+html[data-tone="moss"][data-skin="glass"][data-theme="light"] .side{background:linear-gradient(180deg,#25483a,#1b3629 60%,#172e23);
+  --text:#eef3ea;--ink:#f4f7f0;--text-2:rgba(238,243,234,.88);--text-3:rgba(238,243,234,.66);--text-4:rgba(238,243,234,.42);
+  --line:rgba(255,255,255,.1);--line-2:rgba(255,255,255,.18);--hover:rgba(255,255,255,.07);--hover-2:rgba(255,255,255,.14);--liq:rgba(255,255,255,.12);--tag-bg:rgba(255,255,255,.1);--link:#e6cf8a;--blue:#e6cf8a;--ac:230,207,138;color:var(--text)}
+html[data-tone="moss"][data-skin="glass"][data-theme="light"] .side .nav a.active{color:#fff}
+html[data-tone="moss"][data-skin="glass"][data-theme="light"] .side :is(input,.quickadd){background:rgba(255,255,255,.08);color:var(--text)}
+html[data-tone="moss"] .btn.primary,html[data-tone="moss"] .bw-cta,html[data-tone="moss"] .sugg:first-child .sugg-go,html[data-tone="moss"] .btn.tv-dark,html[data-tone="moss"] .tv-send{background:linear-gradient(165deg,#3f8562,#255a3f);color:#fff;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 18px -12px rgba(30,70,48,.8)}
+html[data-tone="moss"][data-theme="dark"] .btn.primary,html[data-tone="moss"][data-theme="dark"] .bw-cta,html[data-tone="moss"][data-theme="dark"] .sugg:first-child .sugg-go,html[data-tone="moss"][data-theme="dark"] .btn.tv-dark,html[data-tone="moss"][data-theme="dark"] .tv-send{background:linear-gradient(165deg,#7fcaa0,#58a97d);color:#0c2117;box-shadow:none}
 html[data-tone="moss"][data-skin="glass"] .mc-d.today,html[data-tone="moss"][data-skin="glass"][data-theme="dark"] .mc-d.today{background:var(--blue);color:var(--on-ac)}
 html[data-tone="moss"][data-skin="glass"] .sx-sw.on{background:var(--blue)}
