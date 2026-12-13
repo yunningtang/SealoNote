@@ -57,7 +57,7 @@ function guard(win) {
     if (isAppUrl(url)) {
       const hash = url.includes('#') ? url.slice(url.indexOf('#')) : '';
       const m = hash.match(/^#\/sticky\?(?:.*&)?note=([\w-]+)/);
-      if (m) showNote(m[1]); else if (/^#\/sticky/.test(hash)) showSticky(); else if (/^#\/seal/.test(hash)) showAI(); else showMain(hash);
+      if (m) showNote(m[1]); else if (/^#\/sticky/.test(hash)) showSticky(); else if (/^#\/seal/.test(hash)) showMain(''); else showMain(hash);
       return { action: 'deny' };
     }
     if (isAuthUrl(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 680, parent: win, modal: false, autoHideMenuBar: true, webPreferences: { partition: PARTITION } } };
@@ -421,7 +421,6 @@ function refreshTray() {
   const login = app.getLoginItemSettings();
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '打开 Sealonote', click: () => showMain() },
-    { label: '汤圆（AI 对话）', click: () => showAI() },
     { label: stickyShown ? '收起便签' : '显示便签', click: () => (stickyShown ? hideSticky() : showSticky()) },
     { label: '桌面汤圆', type: 'checkbox', checked: !!(pet && !pet.isDestroyed() && pet.isVisible()), click: (i) => (i.checked ? showPet() : hidePet()) },
     { label: '便签置顶', type: 'checkbox', checked: cfg.stickyPin !== false, click: (i) => { cfg.stickyPin = i.checked; saveCfg(); setPin(sticky, i.checked); } },
@@ -446,7 +445,7 @@ function appMenu() {
     { role: 'appMenu' },
     { role: 'editMenu' },
     { label: '视图', submenu: [{ role: 'reload', label: '刷新' }, { role: 'togglefullscreen', label: '全屏' }, { type: 'separator' }, { role: 'zoomIn', label: '放大' }, { role: 'zoomOut', label: '缩小' }, { role: 'resetZoom', label: '实际大小' }] },
-    { label: '窗口', submenu: [{ label: '汤圆（AI 对话）', accelerator: 'CmdOrCtrl+Shift+Y', click: () => showAI() }, { label: '显示 / 收起便签', accelerator: 'CmdOrCtrl+Shift+J', click: () => (sticky && sticky.isVisible() ? hideSticky() : showSticky()) }, { type: 'separator' }, { role: 'minimize' }, { role: 'close' }] },
+    { label: '窗口', submenu: [{ label: '显示 / 收起便签', accelerator: 'CmdOrCtrl+Shift+J', click: () => (sticky && sticky.isVisible() ? hideSticky() : showSticky()) }, { type: 'separator' }, { role: 'minimize' }, { role: 'close' }] },
   ]));
 }
 
@@ -477,7 +476,7 @@ else {
     ipcMain.handle('sticky:getOpacity', (e) => { const id = noteOf(e); return (id ? (cfg.notes[id] || {}).op : cfg.stickyOpacity) || 1; });
     ipcMain.handle('sticky:setOpacity', (e, v) => { const o = Math.max(0.3, Math.min(1, Number(v) || 1)); const id = noteOf(e); if (id) cfg.notes[id] = { ...(cfg.notes[id] || {}), op: o }; else cfg.stickyOpacity = o; saveCfg(); const w = winOf(e); if (w) w.setOpacity(o); return o; });
     ipcMain.handle('note:pop', (_e, id, at) => { showNote(String(id || ''), at); });
-    ipcMain.handle('ai:show', () => { showAI(); });
+    ipcMain.handle('ai:show', () => { showMain(''); }); // 汤圆不再单独开窗口：对话都在主窗口里
     ipcMain.handle('ai:getPin', () => !!cfg.aiPin);
     ipcMain.handle('ai:setPin', (_e, on) => { cfg.aiPin = !!on; saveCfg(); setPin(ai, on); return !!on; });
     ipcMain.handle('main:open', (_e, hash) => { showMain(typeof hash === 'string' ? hash : ''); });
