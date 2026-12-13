@@ -7,7 +7,7 @@ import { Icon, IconBtn, Btn, Modal, Field, DateInput, Select } from '../ui.js';
 import { uid, todayStr, addDays, parseDate, pad, monthKey, shiftMonth, WEEKDAY_SUN } from '../util.js';
 import { aiEnabled, aiHeaders, recordUsage } from '../ai.js';
 import { loginState } from '../sync.js';
-import { searchPlace } from '../weather.js';
+import { searchPlace, describe } from '../weather.js';
 import { ctxMenu } from '../ctx.js';
 import { askPrompt } from '../confirm.js';
 import { linkedPage } from './notes.js';
@@ -48,6 +48,41 @@ export function optimizeDay(items) {
   order.forEach((o, k) => { out[idx[k]] = { ...pts[o], time: withTime[k] ? times[ti++] || null : null }; });
   return { items: out, saved: before - after };
 }
+// ---- 旅行画像、预算、天气 ----
+const PACES = [['fast', '紧凑'], ['mid', '适中'], ['slow', '慢慢玩']];
+const LIKES = ['美食', '历史文化', '自然风景', '建筑设计', '艺术展览', '购物', '摄影', '当地生活', '放松度假', '小众地方'];
+const NEEDS = ['少走路', '带小孩', '带老人', '无障碍', '不早起', '不自驾'];
+const CURS = [['CNY', '¥'], ['CAD', 'CA$'], ['USD', '$'], ['EUR', '€'], ['JPY', 'JP¥'], ['HKD', 'HK$'], ['GBP', '£']];
+const curOf = (p) => p.cur || 'CNY';
+const money = (p, n) => `${(CURS.find((c) => c[0] === curOf(p)) || CURS[0])[1]}${Math.round(n).toLocaleString('en-US')}`;
+const profileText = (p) => { const f = p.prefs || {}; return [f.likes && f.likes.length ? '喜欢：' + f.likes.join('、') : '', f.needs && f.needs.length ? '要求：' + f.needs.join('、') : '', f.diet ? '饮食：' + f.diet : ''].filter(Boolean).join('；'); };
+const paceText = (p) => (PACES.find((x) => x[0] === (p.prefs || {}).pace) || [])[1] || '';
+const CATS = [['move', '交通'], ['stay', '住宿'], ['food', '餐饮'], ['sight', '门票与活动'], ['other', '其他']];
+const BOOK_CAT = { flight: 'move', train: 'move', stay: 'stay', ticket: 'sight', other: 'other' };
+const spendOf = (p) => { const by = { move: 0, stay: 0, food: 0, sight: 0, other: 0 }; const perDay = daysOf(p).map((d) => d.items.reduce((t, x) => t + (typeof x.cost === 'number' ? x.cost : 0), 0)); daysOf(p).forEach((d) => d.items.forEach((x) => { if (typeof x.cost === 'number') by[by[x.kind] != null ? x.kind : 'other'] += x.cost; })); let booked = 0; (p.bookings || []).forEach((b) => { if (typeof b.amount === 'number') { by[BOOK_CAT[b.kind] || 'other'] += b.amount; booked += b.amount; } }); return { by, perDay, booked, total: Object.values(by).reduce((a, b) => a + b, 0) }; };
+const WET = (c) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+// 每一天第一个有坐标的地方的预报（Open-Meteo 只有未来 16 天）。拿不到就是空对象，不影响别的。
+async function tripWeather(p) {
+  if (!p.date) return {};
+  const days = daysOf(p), today = todayStr(), lastOk = addDays(today, 15), out = {}; const groups = {};
+  days.forEach((d, i) => { const date = addDays(p.date, i); if (date < today || date > lastOk) return; const at = d.items.find(located) || (typeof p.lat === 'number' ? p : null); if (!at) return; const k = at.lat.toFixed(1) + ',' + at.lng.toFixed(1); (groups[k] = groups[k] || { lat: at.lat, lng: at.lng, days: [] }).days.push([i, date]); });
+  await Promise.all(Object.values(groups).map(async (g) => { try {
+    const ds = g.days.map((x) => x[1]).sort();
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${g.lat.toFixed(3)}&longitude=${g.lng.toFixed(3)}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${ds[0]}&end_date=${ds[ds.length - 1]}`, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return; const j = await r.json(); const t = (j.daily && j.daily.time) || [];
+    g.days.forEach(([i, date]) => { const k = t.indexOf(date); if (k < 0) return; out[i] = { code: j.daily.weather_code[k], hi: Math.round(j.daily.temperature_2m_max[k]), lo: Math.round(j.daily.temperature_2m_min[k]), pop: j.daily.precipitation_probability_max ? j.daily.precipitation_probability_max[k] : null }; });
+  } catch {} }));
+  return out;
+}
+// 汤圆改完之后，把固定的项目原样放回去（它要是动了或者弄丢了，以用户固定的为准）
+function keepLocked(oldDays, newDays) {
+  const out = newDays.map((d) => ({ items: [...d.items] })); while (out.length < oldDays.length) out.push({ items: [] });
+  oldDays.forEach((d, di) => d.items.filter((x) => x.locked).forEach((x) => {
+    out.forEach((nd) => { nd.items = nd.items.filter((y) => y.title !== x.title); });
+    out[di].items.push(x);
+  }));
+  return out.map((d) => ({ items: d.items.map((x, i) => [x, i]).sort((a, b) => ((a[0].time || '') && (b[0].time || '') ? (a[0].time < b[0].time ? -1 : a[0].time > b[0].time ? 1 : a[1] - b[1]) : a[1] - b[1])).map((x) => x[0]) }));
+}
 const KIND_ICON = { sight: 'pin', food: 'heart', stay: 'home', move: 'send', other: 'star' };
 const dayCount = (p) => { if (p.date && p.end && p.end >= p.date) return Math.min(21, Math.round((parseDate(p.end) - parseDate(p.date)) / 864e5) + 1); return Math.max(1, Math.min(21, (p.days || []).length || 3)); };
 // 天数跟着日期走：多了的天如果是空的就去掉，不够就补空的
@@ -66,8 +101,8 @@ export const newPlan = (f = {}) => { const p = { id: uid(), kind: 'plan', place:
 async function askTrip(p, text) {
   const now = new Date(); const days = daysOf(p);
   const hist = (p.chat || []).slice(-8).map((m) => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.role === 'bot' ? JSON.stringify({ reply: m.text }) : m.text }));
-  const brief = [p.note, p.budget && `预算：${p.budget}`].filter(Boolean).join('\n');
-  const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', ...aiHeaders() }, signal: AbortSignal.timeout(120000), body: JSON.stringify({ mode: 'trip', text, history: hist, context: { today: todayStr(), weekday: WEEKDAY_SUN[now.getDay()], now: `${pad(now.getHours())}:${pad(now.getMinutes())}`, where: p.where || '', start: p.date || '', end: p.end || '', nDays: days.length, who: whoLong(p.who), brief, days: days.map((d, i) => ({ date: p.date ? addDays(p.date, i) : '', items: d.items.map((x) => ({ time: x.time, title: x.title, place: x.place })) })) } }) });
+  const brief = [p.note, p.budget && `预算：${p.budget}`].filter(Boolean).join('\n'); const sp = spendOf(p);
+  const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', ...aiHeaders() }, signal: AbortSignal.timeout(120000), body: JSON.stringify({ mode: 'trip', text, history: hist, context: { today: todayStr(), weekday: WEEKDAY_SUN[now.getDay()], now: `${pad(now.getHours())}:${pad(now.getMinutes())}`, where: p.where || '', start: p.date || '', end: p.end || '', nDays: days.length, who: whoLong(p.who), brief, pace: paceText(p), profile: profileText(p), currency: curOf(p), budget: p.budgetN ? String(p.budgetN) : '', spent: sp.total ? String(Math.round(sp.total)) : '', weather: p._wx || '', days: days.map((d, i) => ({ date: p.date ? addDays(p.date, i) : '', items: d.items.map((x) => ({ time: x.time, title: x.title, place: x.place, dur: x.dur || null, cost: typeof x.cost === 'number' ? x.cost : null, locked: !!x.locked })) })) } }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `出错了（${r.status}）`);
   recordUsage(j);
@@ -134,31 +169,50 @@ export function Composer({ value, onInput, onSend, busy, disabled, placeholder, 
 
 const BOOK_KINDS = [{ v: 'flight', label: '机票' }, { v: 'stay', label: '住宿' }, { v: 'train', label: '火车 / 车票' }, { v: 'ticket', label: '门票' }, { v: 'other', label: '其他' }];
 function BookingModal({ open, onClose, onSave }) {
-  const [f, setF] = useState({}); useEffect(() => { if (open) setF({ kind: 'flight', title: '', date: '', code: '', note: '' }); }, [open]);
+  const [f, setF] = useState({}); useEffect(() => { if (open) setF({ kind: 'flight', title: '', date: '', code: '', note: '', amount: '' }); }, [open]);
   if (!open) return null; const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  return html`<${Modal} open=${open} onClose=${onClose} title="添加预订" foot=${html`<span class="flex1"></span><${Btn} kind="ghost" onClick=${onClose}>取消<//><${Btn} kind="primary" class="tv-dark" disabled=${!(f.title || '').trim()} onClick=${() => { if ((f.title || '').trim()) { onSave({ id: uid(), ...f, title: f.title.trim() }); onClose(); } }}>保存<//>`}>
+  return html`<${Modal} open=${open} onClose=${onClose} title="添加预订" foot=${html`<span class="flex1"></span><${Btn} kind="ghost" onClick=${onClose}>取消<//><${Btn} kind="primary" class="tv-dark" disabled=${!(f.title || '').trim()} onClick=${() => { if ((f.title || '').trim()) { onSave({ id: uid(), ...f, title: f.title.trim(), amount: f.amount === '' || !Number.isFinite(+f.amount) ? null : +f.amount }); onClose(); } }}>保存<//>`}>
     <div class="form">
       <div class="grid2"><${Field} label="类型"><${Select} value=${f.kind} options=${BOOK_KINDS} onChange=${(v) => set('kind', v)} /><//><${Field} label="日期"><${DateInput} value=${f.date} onChange=${(v) => set('date', v)} /><//></div>
       <${Field} label="名称"><input type="text" value=${f.title} placeholder="多伦多 → 河内 / 某某酒店" onInput=${(e) => set('title', e.target.value)} /><//>
-      <${Field} label="确认号"><input type="text" value=${f.code} onInput=${(e) => set('code', e.target.value)} /><//>
+      <div class="grid2"><${Field} label="确认号"><input type="text" value=${f.code} onInput=${(e) => set('code', e.target.value)} /><//><${Field} label="金额（可不填）"><input type="number" min="0" step="0.01" value=${f.amount} onInput=${(e) => set('amount', e.target.value)} /><//></div>
       <${Field} label="备注"><textarea rows="2" value=${f.note} onInput=${(e) => set('note', e.target.value)}></textarea><//>
     </div>
   <//>`;
 }
 
+function PrefsModal({ open, plan: p, onClose, onSave }) {
+  const [f, setF] = useState({}); useEffect(() => { if (open) setF({ pace: '', likes: [], needs: [], diet: '', ...(p.prefs || {}), note: p.note || '' }); }, [open]);
+  if (!open) return null;
+  const tog = (k, v) => setF((x) => ({ ...x, [k]: (x[k] || []).includes(v) ? x[k].filter((y) => y !== v) : [...(x[k] || []), v] }));
+  return html`<${Modal} open=${open} onClose=${onClose} title="这趟想怎么玩" foot=${html`<span class="flex1"></span><${Btn} kind="primary" class="tv-dark" onClick=${() => { const { note, ...prefs } = f; onSave({ prefs, note: (note || '').trim() }); onClose(); }}>确定<//>`}>
+    <div class="form tv-prefs">
+      <${Field} label="节奏"><div class="tv-pick">${PACES.map(([v, n]) => html`<button type="button" class=${f.pace === v ? 'on' : ''} onClick=${() => setF((x) => ({ ...x, pace: x.pace === v ? '' : v }))}>${n}</button>`)}</div><//>
+      <${Field} label="喜欢"><div class="tv-pick">${LIKES.map((v) => html`<button type="button" class=${(f.likes || []).includes(v) ? 'on' : ''} onClick=${() => tog('likes', v)}>${v}</button>`)}</div><//>
+      <${Field} label="要照顾到的"><div class="tv-pick">${NEEDS.map((v) => html`<button type="button" class=${(f.needs || []).includes(v) ? 'on' : ''} onClick=${() => tog('needs', v)}>${v}</button>`)}</div><//>
+      <${Field} label="饮食"><input type="text" value=${f.diet} placeholder="忌口、过敏，比如：不吃辣、花生过敏" onInput=${(e) => setF((x) => ({ ...x, diet: e.target.value }))} /><//>
+      <${Field} label="还有什么要注意的"><textarea rows="2" value=${f.note} placeholder="比如：想住在老城区，最后一天下午的飞机" onInput=${(e) => setF((x) => ({ ...x, note: e.target.value }))}></textarea><//>
+    </div>
+  <//>`;
+}
+
 /* ---------- 一趟行程 ---------- */
-const TABS = [['plan', '行程'], ['ideas', '想法'], ['book', '预订'], ['cal', '日历'], ['chat', '对话'], ['media', '照片']];
+const TABS = [['plan', '行程'], ['ideas', '想法'], ['budget', '预算'], ['book', '预订'], ['cal', '日历'], ['chat', '对话'], ['media', '照片']];
 export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop, dayFocus, onDayFocus }) {
   const [tab, setTab] = useState(autoAsk ? 'chat' : (p.days || []).some((d) => d.items && d.items.length) ? 'plan' : (p.chat || []).length ? 'chat' : 'plan');
   const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [undo, setUndo] = useState(null); // 汤圆上一次改之前的行程
   const [adding, setAdding] = useState(-1); const [addTxt, setAddTxt] = useState('');
-  const [shut, setShut] = useState({}); const [pop, setPop] = useState(''); const [idea, setIdea] = useState('');
+  const todayIdx = p.date && todayStr() >= p.date && todayStr() <= addDays(p.date, daysOf(p).length - 1) ? Math.round((parseDate(todayStr()) - parseDate(p.date)) / 864e5) : -1;
+  const [shut, setShut] = useState(() => (todayIdx >= 0 ? Object.fromEntries(daysOf(p).map((_, i) => [i, i !== todayIdx])) : {})); const [wx, setWx] = useState({}); const [drag, setDrag] = useState(null); const [over, setOver] = useState(null); const [pop, setPop] = useState(''); const [idea, setIdea] = useState('');
   const chatEnd = useRef();
   const ai = aiEnabled(loginState());
   const days = daysOf(p); const chat = p.chat || []; const ideas = p.ideas || []; const books = p.bookings || []; const photos = Array.isArray(p.photos) ? p.photos : [];
   const empty = !days.some((d) => d.items.length);
   const setDays = (next) => save(p, { days: next });
+  const wxKey = (p.date || '') + '|' + days.map((d) => { const a = d.items.find(located); return a ? a.lat.toFixed(1) + ',' + a.lng.toFixed(1) : ''; }).join(';');
+  useEffect(() => { let live = true; tripWeather(p).then((w) => live && setWx(w)); return () => { live = false; }; }, [wxKey]);
+  const wxText = Object.keys(wx).map((i) => `第 ${+i + 1} 天 ${describe(wx[i].code).label} ${wx[i].lo}–${wx[i].hi}℃${wx[i].pop != null ? ' 降水概率 ' + wx[i].pop + '%' : ''}`).join('；');
 
   const send = async (text) => {
     const t = (text || '').trim(); if (!t || busy) return;
@@ -166,9 +220,9 @@ export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop
     const mine = [...chat, { role: 'user', text: t, at: Date.now() }]; save(p, { chat: mine });
     try {
       const cur = get().trips.find((x) => x.id === p.id) || p;
-      const r = await askTrip({ ...cur, chat }, t);
+      const r = await askTrip({ ...cur, chat, _wx: wxText }, t);
       const patch = { chat: [...mine, { role: 'bot', text: r.reply || (r.days.length ? '排好了。' : ''), at: Date.now(), changed: r.days.length > 0 }].slice(-40) };
-      if (r.days.length) { setUndo(daysOf(cur)); patch.days = r.days; const first = r.days.flatMap((d) => d.items).find((x) => x.lat != null); if (first && cur.lat == null) { patch.lat = first.lat; patch.lng = first.lng; } }
+      if (r.days.length) { setUndo(daysOf(cur)); patch.days = keepLocked(daysOf(cur), r.days); const first = r.days.flatMap((d) => d.items).find((x) => x.lat != null); if (first && cur.lat == null) { patch.lat = first.lat; patch.lng = first.lng; } }
       if (r.title && (!cur.place || cur.place === '新的旅行' || cur.place === cur.where)) patch.place = r.title;
       save(p, patch);
       if (r.days.length) setTab('plan');
@@ -192,23 +246,35 @@ export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop
   const delItem = (id) => setDays(days.map((d) => ({ items: d.items.filter((x) => x.id !== id) })));
   const moveItem = (id, dir) => setDays(days.map((d) => { const i = d.items.findIndex((x) => x.id === id), j = i + dir; if (i < 0 || j < 0 || j >= d.items.length) return d; const it = [...d.items]; const a = it[i], b = it[j]; it[i] = { ...b, time: a.time }; it[j] = { ...a, time: b.time }; return { items: it }; }));
   const moveToDay = (id, to) => { const x = days.flatMap((d) => d.items).find((y) => y.id === id); if (!x) return; setDays(days.map((d, i) => { const rest = d.items.filter((y) => y.id !== id); return { items: i === to ? [...rest, x].sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1) : rest }; })); };
+  // 拖到某一项上：插到它前面；拖到某一天的空白处：放到那天最后。同一天里换顺序时，时间留在原来的位置上。
+  const dropOn = (di, beforeId) => {
+    const id = drag; setDrag(null); setOver(null); if (!id || id === beforeId) return;
+    const from = days.findIndex((d) => d.items.some((x) => x.id === id)); if (from < 0) return; const x = days[from].items.find((y) => y.id === id);
+    const slots = from === di ? days[di].items.map((y) => y.time) : null;
+    setDays(days.map((d, i) => { let it = d.items.filter((y) => y.id !== id); if (i === di) { const k = beforeId ? it.findIndex((y) => y.id === beforeId) : -1; it = k < 0 ? [...it, x] : [...it.slice(0, k), x, ...it.slice(k)]; if (slots) it = it.map((y, j) => ({ ...y, time: slots[j] })); } return { items: it }; }));
+  };
   const optimize = (which) => {
     const prev = days; let saved = 0;
-    const next = days.map((d, i) => { if (which != null && which !== i) return d; const r = optimizeDay(d.items); if (!r) return d; saved += r.saved; return { items: r.items }; });
+    const next = days.map((d, i) => { if (which != null && which !== i) return d; if (d.items.some((x) => x.locked)) return d; const r = optimizeDay(d.items); if (!r) return d; saved += r.saved; return { items: r.items }; });
     if (!saved) { toast(which == null ? '现在的顺序已经挺顺了' : '这一天的顺序已经挺顺了'); return; }
     setDays(next); toast(`重新排了顺序，少走约 ${kmText(saved)}`, { label: '撤销', onClick: () => setDays(prev) });
   };
   const dayMenu = (e, i) => { e.stopPropagation(); const pts = days[i].items.filter(located); ctxMenu(e, [
     { label: dayFocus === i ? '地图上看全部' : '地图上只看这一天', icon: 'pin', onClick: () => onDayFocus && onDayFocus(dayFocus === i ? null : i) },
     { label: '把这一天排顺一点', icon: 'refresh', onClick: () => optimize(i) },
+    ai && { label: '让汤圆重排这一天', icon: 'sparkle', onClick: () => send(`重新排第 ${i + 1} 天，换一批不同的安排；固定的项目和其他天都不要改。`) },
     pts.length > 1 && { label: '在 Google 地图里看路线', icon: 'globe', onClick: () => window.open(gmaps(pts), '_blank', 'noopener') },
   ].filter(Boolean)); };
   const totalKm = days.reduce((t, d) => t + dayKm(d.items), 0);
   const itemMenu = (e, x) => ctxMenu(e, [
+    { label: x.locked ? '取消固定' : '固定（汤圆改行程时不动它）', icon: 'tack', onClick: () => patchItem(x.id, { locked: !x.locked }) },
+    ...(ai && !x.locked ? [{ label: '换一个类似的', icon: 'refresh', onClick: () => send(`把第 ${days.findIndex((d) => d.items.includes(x)) + 1} 天的「${x.title}」换成附近一个类似的地方，其他项目都不要改，并说说为什么换成它。`) }] : []),
+    ...(x.why ? [{ label: '为什么排这里', icon: 'chat', onClick: () => toast(x.why) }] : []), 'sep',
     { label: '上移', icon: 'up', onClick: () => moveItem(x.id, -1) }, { label: '下移', icon: 'down', onClick: () => moveItem(x.id, 1) },
     ...(days.length > 1 ? [{ label: '挪到另一天', icon: 'calendar', onClick: (ev) => setTimeout(() => ctxMenu(e, days.map((_, i) => ({ label: `第 ${i + 1} 天`, icon: 'calendar', onClick: () => moveToDay(x.id, i) }))), 0) }] : []), 'sep',
     { label: '改名字', icon: 'edit', onClick: async () => { const v = await askPrompt('', x.title, { title: '改名字' }); if (v && v.trim()) patchItem(x.id, { title: v.trim() }); } },
     { label: '改时间', icon: 'clock', onClick: async () => { const v = await askPrompt('', x.time || '', { title: '改时间', placeholder: '09:30，留空就是不定时间' }); if (v == null) return; const m = v.trim().match(/^(\d{1,2})[:：](\d{2})$/); patchItem(x.id, { time: m && +m[1] < 24 && +m[2] < 60 ? `${pad(+m[1])}:${m[2]}` : null }); } },
+    { label: '改花费', icon: 'wallet', onClick: async () => { const v = await askPrompt('', x.cost != null ? String(x.cost) : '', { title: `改花费（${curOf(p)}，所有人合计）`, placeholder: '留空就是不算' }); if (v == null) return; patchItem(x.id, { cost: v.trim() === '' || !Number.isFinite(+v) ? null : Math.max(0, +v) }); } },
     'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => delItem(x.id) },
   ]);
   const toNote = () => {
@@ -237,8 +303,8 @@ export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop
       <button type="button" class=${p.where ? 'set' : ''} onClick=${() => editText('where', '去哪', '越南、中国')}>${p.where || '去哪'}</button>
       <button type="button" class=${p.date ? 'set' : ''} onClick=${() => setPop('when')}>${p.date ? rangeText(p.date, p.end) : '什么时候'}</button>
       <button type="button" class=${whoN(p.who) ? 'set' : ''} onClick=${() => setPop('who')}>${whoText(p.who) || '几个人'}</button>
-      <button type="button" class=${p.budget ? 'set' : ''} onClick=${() => editText('budget', '预算', '比如：两个人 2 万人民币')}>${p.budget || '预算'}</button>
-      <button type="button" class=${p.note ? 'set' : ''} title=${p.note || ''} onClick=${() => editText('note', '偏好', '比如：不想太赶，喜欢吃，少走路')}>偏好</button>
+      <button type="button" class=${p.budgetN ? 'set' : ''} onClick=${() => setTab('budget')}>${p.budgetN ? money(p, p.budgetN) : '预算'}</button>
+      <button type="button" class=${p.note || paceText(p) || profileText(p) ? 'set' : ''} title=${[paceText(p), profileText(p), p.note].filter(Boolean).join('；')} onClick=${() => setPop('prefs')}>${paceText(p) || '偏好'}</button>
     </div>
     <div class="tv-tabs" role="tablist">${TABS.map(([v, n]) => html`<button type="button" role="tab" aria-selected=${String(tab === v)} class=${tab === v ? 'on' : ''} onClick=${() => setTab(v)}>${n}</button>`)}</div>
 
@@ -247,13 +313,14 @@ export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop
         <h3 class="tv-sec">行程<small>${days.length} 天${totalKm >= 1 ? ` · 全程约 ${kmText(totalKm)}` : ''}</small>${days.some((d) => d.items.filter(located).length >= 4) && html`<span class="flex1"></span><button type="button" class="tv-opt" title="每天里的地点重新排顺序，少走回头路；每天的第一项和住宿不动" onClick=${() => optimize(null)}><${Icon} name="refresh" size=${13} />优化路线</button>`}</h3>
         ${empty && !busy && html`<div class="tv-start"><b>开始安排行程</b><p>${ai ? '在下面告诉汤圆想怎么玩，或者自己一项项加。' : '在每一天下面点「添加」，把想去的地方放进去。'}</p></div>`}
         ${busy && empty && html`<div class="tp-wait"><span class="pl-busy"></span>汤圆在排行程…</div>`}
-        ${days.map((d, i) => html`<section class=${'tv-day ' + (shut[i] ? 'shut' : '')} key=${i}>
-          <button type="button" class="tv-day-h" aria-expanded=${String(!shut[i])} onClick=${() => setShut((s) => ({ ...s, [i]: !s[i] }))}><${Icon} name="down" size=${15} /><b>第 ${i + 1} 天</b>${dayLabel(p, i) && html`<small>${dayLabel(p, i)}</small>`}${shut[i] && d.items.length > 0 && html`<small>${d.items.length} 项</small>`}<span class="flex1"></span>${dayKm(d.items) >= 1 && html`<small class="km">${kmText(dayKm(d.items))}</small>`}<span class=${'tv-day-m ' + (dayFocus === i ? 'on' : '')} role="button" tabindex="0" title="这一天" onClick=${(e) => dayMenu(e, i)}><${Icon} name=${dayFocus === i ? 'pin' : 'dots'} size=${14} /></span></button>
+        ${days.map((d, i) => html`<section class=${'tv-day ' + (shut[i] ? 'shut ' : '') + (over === 'd' + i ? 'over' : '')} key=${i} onDragOver=${(e) => { if (drag) { e.preventDefault(); if (over !== 'd' + i) setOver('d' + i); } }} onDrop=${(e) => { if (drag) { e.preventDefault(); dropOn(i, over && !String(over).startsWith('d') ? over : null); } }}>
+          <button type="button" class="tv-day-h" aria-expanded=${String(!shut[i])} onClick=${() => setShut((s) => ({ ...s, [i]: !s[i] }))}><${Icon} name="down" size=${15} /><b>第 ${i + 1} 天</b>${i === todayIdx && html`<em class="tv-today">今天</em>`}${dayLabel(p, i) && html`<small>${dayLabel(p, i)}</small>`}${wx[i] && html`<small class=${'wx ' + (WET(wx[i].code) ? 'wet' : '')} title=${describe(wx[i].code).label + (wx[i].pop != null ? ' · 降水概率 ' + wx[i].pop + '%' : '')}><${Icon} name=${describe(wx[i].code).icon} size=${13} />${wx[i].lo}°–${wx[i].hi}°</small>`}${shut[i] && d.items.length > 0 && html`<small>${d.items.length} 项</small>`}<span class="flex1"></span>${dayKm(d.items) >= 1 && html`<small class="km">${kmText(dayKm(d.items))}</small>`}<span class=${'tv-day-m ' + (dayFocus === i ? 'on' : '')} role="button" tabindex="0" title="这一天" onClick=${(e) => dayMenu(e, i)}><${Icon} name=${dayFocus === i ? 'pin' : 'dots'} size=${14} /></span></button>
           ${!shut[i] && html`<div class="tv-day-b">
-            ${d.items.map((x, xi) => { const prev = located(x) ? [...d.items.slice(0, xi)].reverse().find(located) : null; const leg = prev && legOf(prev, x); return html`${leg && html`<a class="tp-leg" data-mode=${leg.mode} href=${gmaps([prev, x])} target="_blank" rel="noopener" title="在 Google 地图里看这一段"><i></i>${kmText(leg.k)} · ${leg.text}</a>`}<div class=${'tp-it ' + (selStop === 'stop:' + x.id ? 'on' : '')} key=${x.id} onClick=${() => x.lat != null && onSelStop('stop:' + x.id)} onContextMenu=${(e) => itemMenu(e, x)}>
+            ${wx[i] && (WET(wx[i].code) || wx[i].pop >= 70) && d.items.length > 0 && html`<div class="tv-wx"><${Icon} name="rain" size=${14} /><span>这天预报${describe(wx[i].code).label}${wx[i].pop != null ? `，降水概率 ${wx[i].pop}%` : ''}</span>${ai && html`<button type="button" disabled=${busy} onClick=${() => send(`第 ${i + 1} 天预报${describe(wx[i].code).label}${wx[i].pop != null ? '，降水概率 ' + wx[i].pop + '%' : ''}。把这一天户外的安排换成室内的，或者和别的天对调；固定的项目不要动，其他天尽量不改。`)}>让汤圆调一下</button>`}</div>`}
+            ${d.items.map((x, xi) => { const prev = located(x) ? [...d.items.slice(0, xi)].reverse().find(located) : null; const leg = prev && legOf(prev, x); return html`${leg && html`<a class="tp-leg" data-mode=${leg.mode} href=${gmaps([prev, x])} target="_blank" rel="noopener" title="在 Google 地图里看这一段"><i></i>${kmText(leg.k)} · ${leg.text}</a>`}<div class=${'tp-it ' + (selStop === 'stop:' + x.id ? 'on ' : '') + (over === x.id ? 'over ' : '') + (drag === x.id ? 'drag' : '')} key=${x.id} draggable="true" onDragStart=${(e) => { setDrag(x.id); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', x.title); } catch {} }} onDragEnd=${() => { setDrag(null); setOver(null); }} onDragOver=${(e) => { if (drag && drag !== x.id) { e.preventDefault(); e.stopPropagation(); setOver(x.id); } }} title=${x.why || ''} onClick=${() => x.lat != null && onSelStop('stop:' + x.id)} onContextMenu=${(e) => itemMenu(e, x)}>
               <span class="tp-t">${x.time || ''}</span>
               <span class="tp-ic" data-kind=${x.kind}><${Icon} name=${KIND_ICON[x.kind] || 'star'} size=${13} /></span>
-              <div class="tp-tx"><b>${x.title}</b>${(x.place || x.note) && html`<small>${[x.place, x.note].filter(Boolean).join(' · ')}</small>`}</div>
+              <div class="tp-tx"><b>${x.title}${x.locked && html`<span class="tp-lock" title="已固定：汤圆改行程时不动它"><${Icon} name="tack" size=${11} /></span>`}</b>${(x.place || x.note) && html`<small>${[x.place, x.note].filter(Boolean).join(' · ')}</small>`}${(x.dur || typeof x.cost === 'number') && html`<small class="meta">${[x.dur && '停留 ' + durText(x.dur), typeof x.cost === 'number' && (x.cost ? '约 ' + money(p, x.cost) : '免费')].filter(Boolean).join(' · ')}</small>`}</div>
               <button type="button" class="tp-x" title="删除" onClick=${(e) => { e.stopPropagation(); delItem(x.id); }}><${Icon} name="x" size=${12} /></button>
             </div>`; })}
             ${adding === i ? html`<input class="tp-add-in" autofocus value=${addTxt} placeholder="09:30 逛老城区（时间可以不写）" onInput=${(e) => setAddTxt(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing) addItem(i); else if (e.key === 'Escape') { setAdding(-1); setAddTxt(''); } }} onBlur=${() => addItem(i)} />`
@@ -277,7 +344,21 @@ export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop
           <button type="button" class="tp-x show" title="删除" onClick=${() => save(p, { ideas: ideas.filter((y) => y.id !== x.id) })}><${Icon} name="x" size=${12} /></button></div>`)}</div>`}`}
 
       ${tab === 'book' && (books.length === 0 ? html`<div class="tv-empty"><${Icon} name="receipt" size=${26} /><b>所有预订放在一处</b><p>机票、住宿、车票的确认号记在这，出发时不用翻邮箱。</p><${Btn} kind="primary" class="tv-dark" icon="plus" onClick=${() => setPop('book')}>添加预订<//></div>`
-        : html`<div class="tv-list">${[...books].sort((a, b) => (a.date || '9') < (b.date || '9') ? -1 : 1).map((b) => html`<div class="tv-row book" key=${b.id}><span class="tp-ic" data-kind=${b.kind === 'stay' ? 'stay' : 'move'}><${Icon} name=${b.kind === 'stay' ? 'home' : b.kind === 'ticket' ? 'tag' : 'send'} size=${13} /></span><div class="tp-tx"><b>${b.title}</b><small>${[(BOOK_KINDS.find((k) => k.v === b.kind) || {}).label, b.date && md(b.date), b.code && '确认号 ' + b.code, b.note].filter(Boolean).join(' · ')}</small></div><button type="button" class="tp-x show" title="删除" onClick=${() => save(p, { bookings: books.filter((y) => y.id !== b.id) })}><${Icon} name="x" size=${12} /></button></div>`)}</div><${Btn} icon="plus" onClick=${() => setPop('book')}>添加预订<//>`)}
+        : html`<div class="tv-list">${[...books].sort((a, b) => (a.date || '9') < (b.date || '9') ? -1 : 1).map((b) => html`<div class="tv-row book" key=${b.id}><span class="tp-ic" data-kind=${b.kind === 'stay' ? 'stay' : 'move'}><${Icon} name=${b.kind === 'stay' ? 'home' : b.kind === 'ticket' ? 'tag' : 'send'} size=${13} /></span><div class="tp-tx"><b>${b.title}</b><small>${[(BOOK_KINDS.find((k) => k.v === b.kind) || {}).label, b.date && md(b.date), b.code && '确认号 ' + b.code, typeof b.amount === 'number' && money(p, b.amount), b.note].filter(Boolean).join(' · ')}</small></div><button type="button" class="tp-x show" title="删除" onClick=${() => save(p, { bookings: books.filter((y) => y.id !== b.id) })}><${Icon} name="x" size=${12} /></button></div>`)}</div><${Btn} icon="plus" onClick=${() => setPop('book')}>添加预订<//>`)}
+
+      ${tab === 'budget' && (() => { const sp = spendOf(p); const left = p.budgetN ? p.budgetN - sp.total : null; const max = Math.max(1, ...Object.values(sp.by));
+        return html`<div class="tv-bud">
+          <div class="tv-bud-top"><div><small>估算合计 · ${whoText(p.who) || '所有人'}</small><b>${money(p, sp.total)}</b>${left != null && html`<em class=${left < 0 ? 'bad' : ''}>${left < 0 ? `超出预算 ${money(p, -left)}` : `还剩 ${money(p, left)}`}</em>`}</div>
+            <label><span>总预算</span><input type="number" min="0" step="100" value=${p.budgetN || ''} placeholder="不填就不比较" onChange=${(e) => save(p, { budgetN: +e.target.value > 0 ? +e.target.value : null })} /><${Select} value=${curOf(p)} options=${CURS.map(([v]) => ({ v, label: v }))} onChange=${(v) => save(p, { cur: v })} /></label></div>
+          ${p.budgetN > 0 && html`<div class=${'tv-bud-bar ' + (left < 0 ? 'bad' : '')}><i style=${'width:' + Math.min(100, sp.total / p.budgetN * 100) + '%'}></i></div>`}
+          ${sp.total === 0 ? html`<div class="tv-empty"><${Icon} name="wallet" size=${26} /><b>还没有花费</b><p>行程里每一项的大概花费会加到这里；预订里填了金额的也算。</p>${ai && !empty && html`<${Btn} kind="primary" class="tv-dark" disabled=${busy} onClick=${() => { setTab('plan'); send('给现在行程里的每一项补上大概的花费，其他都不要改。'); }}>让汤圆估一下<//>`}</div>` : html`
+            <div class="tv-cats">${CATS.filter(([k]) => sp.by[k] > 0).map(([k, n]) => html`<div key=${k}><span>${n}</span><div class="bar" data-kind=${k}><i style=${'width:' + sp.by[k] / max * 100 + '%'}></i></div><b>${money(p, sp.by[k])}</b><small>${Math.round(sp.by[k] / sp.total * 100)}%</small></div>`)}</div>
+            <h3 class="tv-sec">每天<small>不含预订</small></h3>
+            <div class="tv-list">${days.map((d, i) => html`<div class="tv-row" key=${i}><div class="tp-tx"><b>第 ${i + 1} 天</b>${dayLabel(p, i) && html`<small>${dayLabel(p, i)}</small>`}</div><b class="amt">${money(p, sp.perDay[i])}</b></div>`)}</div>
+            ${sp.booked > 0 && html`<p class="tv-note">其中预订里填的实际金额 ${money(p, sp.booked)}。</p>`}
+            <p class="tv-note">行程里的花费是估算的，实际以你订到的价格为准。右键某一项可以改花费。</p>
+            ${ai && left != null && left < 0 && html`<${Btn} kind="primary" class="tv-dark" disabled=${busy} onClick=${() => { setTab('plan'); send(`现在估算合计 ${Math.round(sp.total)} ${curOf(p)}，超出预算 ${Math.round(-left)}。在现有行程上删减或替换成便宜一些的，把总花费压到预算以内；固定的项目不要动，并说说改了哪些。`); }}>让汤圆按预算调整<//>`}`}
+        </div>`; })()}
 
       ${tab === 'cal' && calendar()}
 
@@ -287,6 +368,7 @@ export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop
     ${err && html`<div class="tp-err">${err}</div>`}
     ${(tab === 'plan' || tab === 'chat') && composer}
     <${RangeModal} open=${pop === 'when'} start=${p.date} end=${p.end} onClose=${() => setPop('')} onSave=${(a, b) => save(p, { date: a, end: b })} />
+    <${PrefsModal} open=${pop === 'prefs'} plan=${p} onClose=${() => setPop('')} onSave=${(v) => save(p, v)} />
     <${WhoModal} open=${pop === 'who'} who=${p.who} onClose=${() => setPop('')} onSave=${(w) => save(p, { who: w })} />
     <${BookingModal} open=${pop === 'book'} onClose=${() => setPop('')} onSave=${(b) => save(p, { bookings: [...books, b] })} />
   </div>`;

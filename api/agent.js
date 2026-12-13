@@ -252,12 +252,17 @@ const SYSTEM_TRIP = `${PERSONA}
 4. 对方在闲聊、提问（「越南需要签证吗」）或者信息不够排行程时：days 给空数组，在 reply 里回答或只问一个最关键的问题。不要为了有输出而硬排。
 5. 对方要求修改（「第三天轻松一点」「把会安去掉」）：输出改完之后的完整 days（所有天，没改的原样保留），reply 用一两句话说改了什么。
 6. title：这趟旅行的短名字（不超过 16 字，比如「越南 + 中国 8 天」）；不需要改名就 null。
-7. 签证、价格、开放时间这些会变的信息，你只能给大致情况，在 reply 里提醒对方出发前自己核对一次。不要编具体的航班号、票价、酒店名。`;
+7. 每一项再给三个字段：dur 是在这里大概停留多少分钟（整数；交通项写路上的时间；拿不准就 null）；cost 是这一项所有同行的人加起来大概花多少钱，用 <context> 里「预算货币」那个货币的数字（免费就 0，完全估不出来就 null；这是估算，不要假装精确）；why 是一句话说为什么排这个、为什么排在这个时候（不超过 40 字）。
+8. 时间要排得开：上一项的 time + dur + 路上的时间不能晚于下一项的 time，中间留一点排队和迷路的余量；午饭、晚饭要有；节奏按 <context> 里的「节奏」来：紧凑的每天 5–6 项，适中的 3–5 项，慢的 2–3 项并留一段自由时间。
+9. <context> 里标了「[固定]」的项目是对方已经订好或者决定不动的：原样保留在原来那一天、原来的时间，一个字都不要改，别的项目围着它排。
+10. 改行程时只动对方点到的那部分（某一天、某一项），其他天、其他项原样输出，不要顺手重排整趟行程。对方说预算紧了、太累了，就在原来的基础上删减或替换，而不是推翻重来。
+11. <context> 里有「天气预报」时：有雨的那天把户外的安排换成室内的，或者和别的天对调，并在 reply 里说一声。有「偏好」时照着排（忌口、少走路、带小孩这些是硬要求）。总花费明显超过预算时在 reply 里直说超了多少，并给一个省钱的改法。
+12. 签证、价格、开放时间这些会变的信息，你只能给大致情况，在 reply 里提醒对方出发前自己核对一次。不要编具体的航班号、票价、酒店名。`;
 const N_OR_NULL = { anyOf: [{ type: 'number' }, { type: 'null' }] };
-const TRIP_ITEM = { type: 'object', additionalProperties: false, required: ['time', 'title', 'place', 'lat', 'lng', 'note', 'kind'], properties: { time: S_OR_NULL, title: { type: 'string' }, place: S_OR_NULL, lat: N_OR_NULL, lng: N_OR_NULL, note: S_OR_NULL, kind: { type: 'string', enum: TRIP_KINDS } } };
+const TRIP_ITEM = { type: 'object', additionalProperties: false, required: ['time', 'title', 'place', 'lat', 'lng', 'note', 'kind', 'dur', 'cost', 'why'], properties: { dur: N_OR_NULL, cost: N_OR_NULL, why: S_OR_NULL, time: S_OR_NULL, title: { type: 'string' }, place: S_OR_NULL, lat: N_OR_NULL, lng: N_OR_NULL, note: S_OR_NULL, kind: { type: 'string', enum: TRIP_KINDS } } };
 const SCHEMA_TRIP = { type: 'object', additionalProperties: false, required: ['reply', 'title', 'days'], properties: { reply: { type: 'string' }, title: S_OR_NULL, days: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['day', 'items'], properties: { day: { type: 'integer' }, items: { type: 'array', items: TRIP_ITEM } } } } } };
 const JSON_HINT = {
-  trip: '只输出一个 JSON 对象：{"reply": "...", "title": null, "days": [{"day": 1, "items": [{"time": "09:00", "title": "...", "place": "...", "lat": 21.03, "lng": 105.85, "note": null, "kind": "sight|food|stay|move|other"}]}]}。不改行程时 days 为空数组。不要输出 JSON 之外的任何文字。',
+  trip: '只输出一个 JSON 对象：{"reply": "...", "title": null, "days": [{"day": 1, "items": [{"time": "09:00", "title": "...", "place": "...", "lat": 21.03, "lng": 105.85, "note": null, "kind": "sight|food|stay|move|other", "dur": 90, "cost": 40, "why": "..."}]}]}。不改行程时 days 为空数组。不要输出 JSON 之外的任何文字。',
   money: '只输出一个 JSON 对象：{"reply": "...", "txns": [{"date": "YYYY-MM-DD", "amount": 6.5, "currency": "CAD|USD|CNY", "kind": "out|in", "category": "...", "merchant": null, "note": null, "source": null}], "subs": [{"name": "...", "amount": 20, "currency": "USD", "cycle": "week|month|quarter|year", "next": null, "card": null}]}。没有就给空数组。不要输出 JSON 之外的任何文字。',
   capture: '只输出一个 JSON 对象：{"intent": "chat|capture|plan|modify", "reply": "...", "items": [...]}，每个 item 含 ref,kind,title,subitems,url,author,date,time,start,end,priority,tags,block_kind,notebook,body（没有就 null，tags 和 subitems 是数组）。不要输出 JSON 之外的任何文字。',
   doc: '只输出一个 JSON 对象：{"reply": "...", "markdown": "..."}（不需要改正文时 markdown 为 null）。markdown 字符串里的换行写成 \\n。不要输出 JSON 之外的任何文字。',
@@ -293,9 +298,13 @@ function contextBlock(c, mode) {
     lines.push(`天数：${Math.min(21, Math.max(1, parseInt(c.nDays, 10) || 1))}`);
     if (c.who) lines.push(`同行：${String(c.who).slice(0, 60)}`);
     if (c.brief) lines.push(`对方的要求：${String(c.brief).slice(0, 2000)}`);
+    if (c.pace) lines.push(`节奏：${String(c.pace).slice(0, 20)}`);
+    if (c.profile) lines.push(`偏好：${String(c.profile).slice(0, 600)}`);
+    lines.push(`预算货币：${String(c.currency || 'CNY').slice(0, 6)}${c.budget ? '，总预算 ' + String(c.budget).slice(0, 40) : ''}${c.spent ? '，现在行程估算合计 ' + String(c.spent).slice(0, 20) : ''}`);
+    if (c.weather) lines.push(`天气预报：${String(c.weather).slice(0, 600)}`);
     const days = Array.isArray(c.days) ? c.days.slice(0, 21) : [];
     const has = days.some((d) => d && Array.isArray(d.items) && d.items.length);
-    lines.push(has ? `现在的行程：\n${days.map((d, i) => `第 ${i + 1} 天${d && d.date ? '（' + d.date + '）' : ''}：${((d && d.items) || []).slice(0, 8).map((x) => `${x.time ? x.time + ' ' : ''}${String(x.title || '').slice(0, 30)}${x.place ? ' @' + String(x.place).slice(0, 24) : ''}`).join('；') || '（空）'}`).join('\n')}` : '现在的行程：（空，还没排）');
+    lines.push(has ? `现在的行程：\n${days.map((d, i) => `第 ${i + 1} 天${d && d.date ? '（' + d.date + '）' : ''}：${((d && d.items) || []).slice(0, 8).map((x) => `${x.time ? x.time + ' ' : ''}${String(x.title || '').slice(0, 30)}${x.place ? ' @' + String(x.place).slice(0, 24) : ''}${x.dur ? ' ' + (parseInt(x.dur, 10) || 0) + '分钟' : ''}${typeof x.cost === 'number' ? ' 花费' + x.cost : ''}${x.locked ? ' [固定]' : ''}`).join('；') || '（空）'}`).join('\n')}` : '现在的行程：（空，还没排）');
     return lines.join('\n');
   }
   if (mode === 'money') {
@@ -549,7 +558,7 @@ export async function runAgent(body, cfg) {
   }
   if (mode === 'trip') {
     const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v * 1e4) / 1e4 : null);
-    const days = (Array.isArray(got.out.days) ? got.out.days : []).slice(0, 21).map((d) => ({ items: (Array.isArray(d && d.items) ? d.items : []).map((x) => { const title = x && str(x.title, 60); if (!title) return null; const lat = num(x.lat, -90, 90), lng = num(x.lng, -180, 180); return { time: validTime(x.time), title, place: str(x.place, 60) || '', lat: lat != null && lng != null ? lat : null, lng: lat != null && lng != null ? lng : null, note: str(x.note, 120) || '', kind: TRIP_KINDS.includes(x.kind) ? x.kind : 'other' }; }).filter(Boolean).slice(0, 8) }));
+    const days = (Array.isArray(got.out.days) ? got.out.days : []).slice(0, 21).map((d) => ({ items: (Array.isArray(d && d.items) ? d.items : []).map((x) => { const title = x && str(x.title, 60); if (!title) return null; const lat = num(x.lat, -90, 90), lng = num(x.lng, -180, 180); return { time: validTime(x.time), title, place: str(x.place, 60) || '', lat: lat != null && lng != null ? lat : null, lng: lat != null && lng != null ? lng : null, note: str(x.note, 120) || '', kind: TRIP_KINDS.includes(x.kind) ? x.kind : 'other', dur: typeof x.dur === 'number' && x.dur >= 5 && x.dur <= 1440 ? Math.round(x.dur) : null, cost: typeof x.cost === 'number' && x.cost >= 0 && x.cost < 1e8 ? Math.round(x.cost * 100) / 100 : null, why: str(x.why, 120) || '' }; }).filter(Boolean).slice(0, 8) }));
     return { status: 200, body: { ...base, title: str(got.out.title, 40) || '', days: days.some((d) => d.items.length) ? days : [] } };
   }
   if (mode === 'breakdown') {
