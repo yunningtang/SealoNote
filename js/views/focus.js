@@ -173,7 +173,7 @@ export function SandTimer({ initialTodo = '' }) {
   const task = pst.todoId ? s.todos.find((t) => t.id === pst.todoId) : null;
   const rv = pst.review;
   const name = MODES.find((m) => m[0] === mode)[1];
-  const state = idle ? (mode === 'work' ? '轻点沙漏，开始专注' : '轻点沙漏，休息一会儿') : pst.paused ? '已暂停 · 轻点沙漏继续' : pst.phase === 'work' ? '专注中' : name;
+  const state = idle ? '' : pst.paused ? '已暂停' : pst.phase === 'work' ? '专注中' : name;
   const round = (pst.count || 0) % pomo.LONG_EVERY;
   const color = SAND_COLORS[s.settings.sandColor] ? s.settings.sandColor : 'sand';
   const setColor = (v) => update((d) => { d.settings.sandColor = v; });
@@ -186,7 +186,7 @@ export function SandTimer({ initialTodo = '' }) {
     <div class="sd-read">
       ${hide ? html`<button type="button" class="sd-show" onClick=${toggle}><${Icon} name="eye" size=${13} /> 显示时间</button>`
         : html`<button type="button" class="sd-time" title="点一下收起数字，只看沙子" aria-label=${'剩余 ' + pomo.fmt(rem) + '，点一下隐藏'} onClick=${toggle}>${pomo.fmt(rem)}</button>`}
-      <div class="sd-state" aria-live="polite">${state}${!hide && !idle && !pst.paused && html`<${Span} rem=${rem} />`}</div>
+      ${state && html`<div class="sd-state" aria-live="polite">${state}${!hide && !pst.paused && html`<${Span} rem=${rem} />`}</div>`}
       ${mode === 'work' && (pst.label || '').trim() && (!idle || task) && html`<div class="sd-task">${pst.label}${pst.goal && html`<small>这轮：${pst.goal}</small>`}</div>`}
       <div class="sd-dots" title=${`每 ${pomo.LONG_EVERY} 轮专注后是一次长休息`}>${Array.from({ length: pomo.LONG_EVERY }, (_, i) => html`<i key=${i} class=${i < round ? 'on' : ''}></i>`)}</div>
     </div>
