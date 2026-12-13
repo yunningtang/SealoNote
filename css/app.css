@@ -6071,26 +6071,28 @@ html[data-skin="liquid"][data-theme="dark"] .btn.primary,html[data-skin="liquid"
 html[data-skin="liquid"] .nav>.liq,html[data-skin="liquid"] .subnav>.liq,html[data-skin="liquid"] .seg>.liq,html[data-skin="liquid"] .nb-list>.liq,html[data-skin="liquid"] .lc-list>.liq{box-shadow:inset 0 1.5px 0 rgba(255,255,255,1),inset 0 -1px 0 rgba(110,170,235,.2),0 0 0 1px rgba(255,255,255,.7),0 6px 14px -8px rgba(60,120,190,.3)}
 html[data-skin="liquid"] .xl-wrap,html[data-skin="liquid"] .tv-cats,html[data-skin="liquid"] .tv-chips,html[data-skin="liquid"] .tv-form,html[data-skin="liquid"] .ex-plan,html[data-skin="liquid"] .ex-days,html[data-skin="liquid"] .tp-rows{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),0 10px 26px -16px rgba(60,120,190,.24)}
 html[data-skin="liquid"] .bw-cta,html[data-skin="liquid"] .sugg:first-child .sugg-go,html[data-skin="liquid"][data-theme="dark"] .sugg:first-child .sugg-go{color:#fff;background:linear-gradient(160deg,#8ccbff,#4ea3f2 52%,#3b8fe6);border-color:rgba(255,255,255,.6);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.7),0 8px 18px -12px rgba(63,151,238,.7)}
-/* 松绿：暖白的版式，换一套安静的绿。纸是带一点鼠尾草绿的米白，字是很深的松针绿，强调色是苔绿 */
+/* 松绿：干净的白底，只带一点点薄荷气；文字是中性的深色，强调色是清爽的翠绿 */
 html[data-tone="moss"][data-skin="glass"][data-theme="light"],html[data-tone="moss"][data-skin="glass"][data-theme="light"][data-fx]{
-  --l0:#f1f4ec;--l1:#eef2e8;--l2:#fcfdf9;--l3:#eaefe3;
-  --ink:#24402f;--text:#26332b;--text-2:rgba(38,51,43,.86);--text-3:rgba(38,51,43,.64);--text-4:rgba(38,51,43,.44);
-  --line:rgba(38,60,45,.1);--line-2:rgba(38,60,45,.18);--hover:rgba(38,60,45,.06);--hover-2:rgba(38,60,45,.1);
-  --tag-bg:rgba(200,214,196,.45);--liq:rgba(38,60,45,.08);
-  --blue:#3f7d5c;--ac:63,125,92;--on-ac:#ffffff;--sel:rgba(63,125,92,.18);--link:#2f7353;--now:#3f7d5c;
-  --green:#3f7d5c;--teal:#3b8577;--amber:#b98a2e;
-  --glass-edge:rgba(38,60,45,.1);--glass-edge-h:rgba(38,60,45,.18);
-  --glass-shadow:0 1px 2px rgba(30,50,36,.04),0 6px 18px -10px rgba(30,50,36,.1);--glass-shadow-h:0 1px 2px rgba(30,50,36,.05),0 14px 34px -18px rgba(30,50,36,.2);
+  --l0:#f5faf7;--l1:#f1f8f4;--l2:#ffffff;--l3:#eef6f1;
+  --ink:#17201b;--text:#1c2420;--text-2:rgba(28,36,32,.86);--text-3:rgba(28,36,32,.62);--text-4:rgba(28,36,32,.42);
+  --line:rgba(20,60,40,.08);--line-2:rgba(20,60,40,.15);--hover:rgba(24,160,105,.07);--hover-2:rgba(24,160,105,.13);
+  --tag-bg:rgba(24,160,105,.09);--liq:rgba(24,160,105,.1);
+  --blue:#18a56c;--ac:24,165,108;--on-ac:#ffffff;--sel:rgba(24,165,108,.18);--link:#12905d;
+  --green:#18a56c;--teal:#149c8c;
+  --glass-edge:rgba(20,60,40,.08);--glass-edge-h:rgba(20,60,40,.15);
+  --glass-shadow:0 1px 2px rgba(20,70,45,.04),0 8px 22px -12px rgba(20,90,60,.12);--glass-shadow-h:0 1px 2px rgba(20,70,45,.05),0 16px 36px -18px rgba(20,90,60,.22);
   --shadow:var(--glass-shadow);--shadow-h:var(--glass-shadow-h);
-  --pop:0 0 0 1px rgba(30,50,36,.06),0 4px 10px -4px rgba(30,50,36,.1),0 18px 40px -14px rgba(30,50,36,.22);
+  --pop:0 0 0 1px rgba(20,70,45,.06),0 4px 10px -4px rgba(20,70,45,.1),0 18px 40px -14px rgba(20,90,60,.22);
 }
 html[data-tone="moss"][data-skin="glass"][data-theme="dark"],html[data-tone="moss"][data-skin="glass"][data-theme="dark"][data-fx]{
-  --l0:#0f1411;--l1:#121814;--l2:#171e1a;--l3:#1d2520;
-  --ink:#dff0e4;--text:#e3ebe4;--text-2:#cbd6cd;--text-3:#93a297;--text-4:#637066;
-  --line:rgba(210,240,220,.09);--line-2:rgba(210,240,220,.17);--hover:rgba(210,240,220,.06);--hover-2:rgba(210,240,220,.11);
-  --tag-bg:rgba(210,240,220,.09);--liq:rgba(210,240,220,.1);
-  --blue:#7fc49b;--ac:127,196,155;--on-ac:#0f1b14;--sel:rgba(127,196,155,.26);--link:#8fd0a9;--now:#7fc49b;
-  --green:#7fc49b;--teal:#6cc4b2;
+  --l0:#0e1211;--l1:#111615;--l2:#161c1a;--l3:#1c2321;
+  --ink:#eef3f0;--text:#e8edea;--text-2:#cfd6d2;--text-3:#96a09b;--text-4:#656e6a;
+  --hover:rgba(74,222,154,.08);--hover-2:rgba(74,222,154,.14);--tag-bg:rgba(74,222,154,.1);--liq:rgba(74,222,154,.12);
+  --blue:#4ad69a;--ac:74,214,154;--on-ac:#06261a;--sel:rgba(74,214,154,.26);--link:#62dfa8;
+  --green:#4ad69a;--teal:#4fd0bd;
 }
-html[data-tone="moss"] .btn.primary,html[data-tone="moss"] .bw-cta,html[data-tone="moss"] .sugg:first-child .sugg-go,html[data-tone="moss"] .btn.tv-dark,html[data-tone="moss"] .tv-send{background:var(--blue);color:var(--on-ac);border-color:transparent}
-html[data-tone="moss"] ::selection{background:var(--sel)}
+html[data-tone="moss"] .btn.primary,html[data-tone="moss"] .bw-cta,html[data-tone="moss"] .sugg:first-child .sugg-go,html[data-tone="moss"] .btn.tv-dark,html[data-tone="moss"] .tv-send{background:linear-gradient(160deg,#3cc98d,#18a56c);color:#fff;border-color:transparent;box-shadow:0 8px 18px -12px rgba(24,165,108,.7)}
+html[data-tone="moss"][data-theme="dark"] .btn.primary,html[data-tone="moss"][data-theme="dark"] .bw-cta,html[data-tone="moss"][data-theme="dark"] .sugg:first-child .sugg-go,html[data-tone="moss"][data-theme="dark"] .btn.tv-dark,html[data-tone="moss"][data-theme="dark"] .tv-send{background:#4ad69a;color:#06261a;box-shadow:none}
+html[data-tone="moss"] .nav a.active{color:var(--link)}
+html[data-tone="moss"][data-skin="glass"] .mc-d.today,html[data-tone="moss"][data-skin="glass"][data-theme="dark"] .mc-d.today{background:var(--blue);color:var(--on-ac)}
+html[data-tone="moss"][data-skin="glass"] .sx-sw.on{background:var(--blue)}
