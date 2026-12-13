@@ -2972,4 +2972,6 @@ export const PATTERNS = {
 "这本还是空的，写下第一页吧。": "This notebook is empty — write its first page.",
 "最近在写": "last edited",
 "还有 {0} 页，在左边的列表里": "{0} more pages in the list on the left",
+"{0} 本": "{0} notebooks",
+"{0} 页": "{0} pages",
 };

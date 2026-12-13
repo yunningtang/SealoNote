@@ -223,6 +223,7 @@ export default function Notes({ route }) {
   useEffect(() => { try { localStorage.setItem('ytos.nbx', JSON.stringify(expanded)); } catch {} }, [expanded]);
   const exp = (k) => expanded[k] !== false; // 本子默认展开；你收起过的记住
   const tree = useTreeState();
+  const [bkOpen, setBkOpen] = useState(false);
   const pick = (v) => { setNbSel(v); setQ(''); try { localStorage.setItem('ytos.nb', v); } catch {} };
   const setPane = (k, v) => setPanes((p) => { const n = { ...p, [k]: v }; try { localStorage.setItem('ytos.panes', JSON.stringify(n)); } catch {} return n; });
   _curNb = s.notebooks.some((b) => b.id === nbSel) ? nbSel : null;
@@ -315,7 +316,8 @@ export default function Notes({ route }) {
       : id === 'tags' ? html`<${TagsView} notes=${s.notes} />`
       : id === 'files' ? html`<${FilesView} notes=${s.notes} notebooks=${nbs} />`
       : trashed ? html`<div class="page"><div class="trash-bar"><${Icon} name="trash" size=${14} /><span class="flex1">这一页在「最近删除」里，${daysLeft(trashed)} 天后会自动删除。</span><${Btn} small kind="primary" icon="refresh" onClick=${() => { restorePages([trashed.id]); }}>恢复<//><${Btn} small kind="ghost danger" onClick=${async () => { if (await askConfirm('这一页将无法恢复。', { title: '彻底删除？' })) { purgePages([trashed.id]); go('notes'); } }}>彻底删除<//></div><div class="page-body"><h1 class="trash-title">${noteTitle(trashed)}</h1><div class="md" dangerouslySetInnerHTML=${{ __html: renderMd(trashed.body) }}></div></div></div>`
-      : !note && cur && !inTrash ? html`<${BookOpen} nb=${cur} pages=${visible} onOpen=${(pid) => go('notes/' + pid)} onNew=${() => create(null)} onTemplate=${(e) => templateMenu(e, { nb: nbSel })} />`
+      : !note && bkOpen && cur ? html`<${BookOpen} nb=${cur} pages=${visible} onBack=${() => setBkOpen(false)} onOpen=${(pid) => go('notes/' + pid)} onNew=${() => create(null)} onTemplate=${(e) => templateMenu(e, { nb: nbSel })} />`
+      : !note && !inTrash && nbSel !== 'fav' && !q.trim() ? html`<${Shelf} nbs=${nbs} counts=${counts} cur=${nbSel} onPick=${(bid) => { pick(bid); setBkOpen(true); }} onNew=${() => { const nb = newNotebook(); setRenaming(nb.id); pick(nb.id); }} />`
       : !note ? html`<div class="notes-empty"><${Empty} icon="note" text=${cur ? `「${cur.name}」· 选一页，或新建一页。` : '选一页，或新建一页。'}><div class="row" style="gap:8px;justify-content:center"><${Btn} small kind="primary" icon="plus" onClick=${() => create(null)}>新页面<//><${Btn} small kind="ghost" onClick=${(e) => templateMenu(e, { nb: nbSel === 'all' || nbSel === 'fav' ? 'nb-inbox' : nbSel })}>用模板…<//></div><//></div>`
       : html`<${Page} key=${note.id} note=${note} notes=${s.notes} notebooks=${nbs} onCreateChild=${() => create(note.id)} />`}
     </section>
@@ -323,12 +325,22 @@ export default function Notes({ route }) {
 }
 
 // 点开一个本子、还没选页的时候：像翻开一本书，左边是扉页，右边是目录
-function BookOpen({ nb, pages, onOpen, onNew, onTemplate }) {
+// 没选页的时候：一排排书架，每个本子是一本书，点一本就翻开
+function Shelf({ nbs, counts, cur, onPick, onNew }) {
+  return html`<div class="shf-wrap"><div class="shf-h"><h2>书架</h2><small>${nbs.length} 本</small></div>
+    <div class="shf">
+      ${nbs.map((b) => { const n = counts.get(b.id) || 0; return html`<div class="shf-cell" key=${b.id}><button type="button" class=${'shf-bk ' + (cur === b.id ? 'on' : '')} style=${'--c:' + (b.color || '#8a8f98') + ';--th:' + Math.min(18, 6 + Math.round(n * 1.2)) + 'px'} title=${b.name} onClick=${() => onPick(b.id)}>
+        <span class="shf-t">${b.name}</span><span class="shf-n">${n} 页</span></button></div>`; })}
+      <div class="shf-cell"><button type="button" class="shf-bk new" onClick=${onNew}><${Icon} name="plus" size=${18} /><span class="shf-n">新本子</span></button></div>
+    </div></div>`;
+}
+
+function BookOpen({ nb, pages, onBack, onOpen, onNew, onTemplate }) {
   const tops = pages.filter((n) => !n.parent || !pages.some((x) => x.id === n.parent));
   const kids = (id) => pages.filter((n) => n.parent === id).length;
   const last = pages.reduce((m, n) => (String(n.updated || '') > m ? String(n.updated) : m), '');
   const words = pages.reduce((t, n) => t + (n.body || '').replace(/\s/g, '').length, 0);
-  return html`<div class="nbk-wrap"><div class="nbk" style=${'--nbk:' + (nb.color || '#8a8f98')}>
+  return html`<div class="nbk-wrap"><button type="button" class="nbk-back" onClick=${onBack}><${Icon} name="left" size=${14} />书架</button><div class="nbk" style=${'--nbk:' + (nb.color || '#8a8f98')}>
     <div class="nbk-page nbk-l">
       <span class="nbk-mark"></span>
       <div class="nbk-title"><small>笔记本</small><h2>${nb.name}</h2><i></i></div>
