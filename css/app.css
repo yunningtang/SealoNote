@@ -5650,3 +5650,9 @@ html[data-theme="dark"] .sd-btn.main{color:#191919}
 @media(min-width:701px) and (max-width:1100px){.td{grid-template-columns:clamp(232px,31%,360px) minmax(0,1fr);gap:12px}.td-list.card{padding:14px 12px 0}}
 .mv-num{white-space:nowrap}
 @media(max-width:1100px){.tdm-month .mv-num{font-size:.8125rem}}
+
+/* 总览专注卡片里的小沙漏 */
+.ttd.hg-mini{display:block;padding:0;border-radius:50%;cursor:pointer;touch-action:manipulation;overflow:visible;-webkit-tap-highlight-color:transparent;transition:transform .5s var(--ease)}
+.ttd.hg-mini:active{transform:scale(.97);transition-duration:.12s}
+.ttd.hg-mini .hg-cv{width:128%;height:128%;margin:-14%}
+.tt-go{white-space:nowrap;flex:none}

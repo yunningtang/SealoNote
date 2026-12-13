@@ -259,7 +259,9 @@ export function PomoCard({ full = false, initialTodo = '' }) {
   return html`<${Card} class=${'focus-w tt-card tc-' + tint + ' ' + pst.phase + (pst.paused ? ' paused' : '') + (full ? ' full' : '') + (rv && full ? ' reviewing' : '')} pad=${false}>
     <div class="fw-hero">
       ${!full && html`<div class="fw-top"><span class="fh-k">专注</span><a class="ibtn" href="#/focus" title="打开专注页"><${Icon} name="right" size=${15} /></a></div>`}
-      <${Dial} rem=${rem} phase=${pst.phase} full=${full} />
+      <button type="button" class="ttd hg-mini" onClick=${() => (pst.phase === 'idle' ? begin() : pst.paused ? pomo.resume() : pomo.pause())} aria-label=${pst.phase === 'idle' ? '翻转沙漏，开始专注' : pst.paused ? '继续' : '暂停'} title=${pst.phase === 'idle' ? '点一下，翻转沙漏开始' : pst.paused ? '点一下继续' : '点一下暂停'}>
+        <${Hourglass} getFrac=${sandFrac} running=${pst.phase !== 'idle' && !pst.paused} tone=${pst.phase === 'break' ? 'break' : 'work'} runKey=${pst.phase === 'idle' ? '' : pst.phase + ':' + pst.startedAt} color=${SAND_COLORS[s.settings.sandColor] ? s.settings.sandColor : 'sand'} />
+      </button>
       ${review || html`<div class="tt-info">
         ${full && pst.phase !== 'idle' && html`<div class="tt-now">${pst.phase === 'break' ? '休息' : (pst.label || '专注')}${pst.phase === 'work' && pst.goal && html`<small>这轮：${pst.goal}</small>`}</div>`}
         <div class="tt-time">${pomo.fmt(rem)}</div>
@@ -282,55 +284,10 @@ export function PomoCard({ full = false, initialTodo = '' }) {
   <//>`;
 }
 
-/* ---------- clock-face dial: the session is a sector on a 60-minute face, a hand marks "now" ---------- */
+/* ---------- small helpers for the timer cards ---------- */
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 function useTick(ms) { const [, f] = useState(0); useEffect(() => { const t = setInterval(() => f((x) => x + 1), ms); return () => clearInterval(t); }, [ms]); }
 function Span({ rem }) { useTick(15000); const now = new Date(); return html`<span class="pomo-span"><i>·</i>${hhmm(now)} → ${hhmm(new Date(now.getTime() + rem * 1000))}</span>`; }
-function Dial({ rem, phase, full }) {
-  useTick(1000);
-  const [drag, setDrag] = useState(null); // 拖表盘设时长（只在没开始时）
-  const ref = useRef();
-  const C = 140, RIM = 134, FACE = 117, SEC = 76; // 外圈 / 表盘 / 番茄扇形半径
-  const idle = phase === 'idle';
-  const mins = drag != null ? drag : rem / 60;
-  const span = Math.max(0, Math.min(359.99, mins * 6)); // 0 在正上方，顺时针是剩余时间
-  const pt = (a, r) => [C + r * Math.sin(a * Math.PI / 180), C - r * Math.cos(a * Math.PI / 180)];
-  const angleAt = (e) => { const r = ref.current.getBoundingClientRect(); const x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2); return ((Math.atan2(x, -y) * 180 / Math.PI) + 360) % 360; };
-  const minsAt = (e) => { let m = Math.round(angleAt(e) / 6 / 5) * 5; if (m === 0) m = 60; return Math.max(5, Math.min(60, m)); };
-  const down = (e) => { if (!idle || e.button) return; e.preventDefault(); ref.current.setPointerCapture(e.pointerId); setDrag(minsAt(e)); };
-  const move = (e) => { if (drag != null) setDrag(minsAt(e)); };
-  const up = () => { if (drag == null) return; const m = drag; setDrag(null); pomo.setLens(m, Math.max(3, Math.round(m / 5))); };
-  const wheel = (e) => { if (!idle) return; e.preventDefault(); const cur = pomo.get().workLen; const m = Math.max(5, Math.min(180, cur + (e.deltaY < 0 ? 5 : -5))); pomo.setLens(m, Math.max(3, Math.round(m / 5))); };
-  const [ex, ey] = pt(span, SEC); const large = span > 180 ? 1 : 0;
-  const sector = span <= 0 ? '' : `M${C},${C} L${C},${C - SEC} A${SEC},${SEC} 0 ${large} 1 ${ex.toFixed(2)},${ey.toFixed(2)} Z`;
-  const running = !idle && !pomo.get().paused;
-  const secA = idle ? 0 : ((60 - (Math.ceil(rem) % 60)) % 60) * 6; // 秒针：开始后每秒走一格
-  const id = full ? 'f' : 'w';
-  const colorMenu = (e) => { const cur = get().settings.pomoColor || 'blue'; ctxMenu(e, [['blue', '蓝', '#2383e2'], ['tomato', '番茄红', '#e4513b'], ['ink', '墨', '#37352f'], ['teal', '青绿', '#2f9e8f']].map(([v, l, c]) => ({ label: l, color: c, icon: cur === v ? 'check' : '', onClick: () => update((d) => { d.settings.pomoColor = v; }) })), '扇形颜色'); };
-  return html`<div class=${'ttd ' + phase + (drag != null ? ' turning' : '') + (idle ? ' idle' : '')} ref=${ref} onContextMenu=${colorMenu} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onWheel=${wheel} title=${idle ? '拖动表盘或滚轮设置时长' : ''}>
-    <svg viewBox="0 0 280 280" aria-hidden="true">
-      <defs>
-        <linearGradient id=${'tt-rim' + id} x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="var(--tt-rim1)" /><stop offset="1" stop-color="var(--tt-rim2)" /></linearGradient>
-        <linearGradient id=${'tt-groove' + id} x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="var(--tt-groove1)" /><stop offset="1" stop-color="var(--tt-groove2)" /></linearGradient>
-        <radialGradient id=${'tt-face' + id} cx="38%" cy="32%" r="78%"><stop offset="0" stop-color="var(--tt-face1)" /><stop offset="1" stop-color="var(--tt-face2)" /></radialGradient>
-        <linearGradient id=${'tt-sec' + id} x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="var(--tt-red1)" /><stop offset="1" stop-color="var(--tt-red2)" /></linearGradient>
-        <filter id=${'tt-hs' + id} filterUnits="userSpaceOnUse" x="0" y="0" width="280" height="280"><feDropShadow dx="1.2" dy="2" stdDeviation="1.6" flood-color="#000" flood-opacity=".22" /></filter>
-      </defs>
-      <circle cx=${C} cy=${C} r=${RIM} fill=${'url(#tt-rim' + id + ')'} class="tt-rim" />
-      <circle cx=${C} cy=${C} r=${FACE + 2.5} fill="none" stroke=${'url(#tt-groove' + id + ')'} stroke-width="5" />
-      <circle cx=${C} cy=${C} r=${FACE} fill=${'url(#tt-face' + id + ')'} class="tt-face" />
-      <circle cx=${C} cy=${C} r=${SEC + 3} class="tt-well" />
-      ${sector && html`<path d=${sector} fill=${'url(#tt-sec' + id + ')'} class="tt-sector" />`}
-      ${Array.from({ length: 60 }, (_, i) => { const lv = i % 15 === 0 ? 3 : i % 5 === 0 ? 2 : 1; const [x1, y1] = pt(i * 6, FACE - 4), [x2, y2] = pt(i * 6, FACE - (lv === 3 ? 17 : lv === 2 ? 11 : 6)); return html`<line key=${i} x1=${x1} y1=${y1} x2=${x2} y2=${y2} class=${'tt-tick l' + lv} />`; })}
-      ${[0, 15, 30, 45].map((n) => { const [x, y] = pt(n * 6, FACE - 29); return html`<text key=${n} x=${x} y=${y + 4.5} class="tt-num">${n}</text>`; })}
-      <g style=${`transform:rotate(${span}deg);transform-origin:${C}px ${C}px`} class="tt-hand" filter=${'url(#tt-hs' + id + ')'}><line x1=${C} y1=${C + 12} x2=${C} y2=${C - SEC - 2} class="tt-hand-l" /></g>
-      <g style=${`transform:rotate(${secA}deg);transform-origin:${C}px ${C}px`} class=${'tt-sec ' + (running ? 'run' : '')}><line x1=${C} y1=${C + 22} x2=${C} y2=${C - FACE + 8} class="tt-sec-l" /><circle cx=${C} cy=${C + 22} r="3.2" class="tt-sec-t" /></g>
-      <circle cx=${C} cy=${C} r="8.5" class="tt-hub" /><circle cx=${C} cy=${C} r="3.2" class="tt-hub-in" />
-    </svg>
-    ${drag != null && html`<div class="tt-bubble">${drag} 分钟</div>`}
-  </div>`;
-}
-
 /* ---------- statistics: heatmap + day/week/month/year chart ---------- */
 const dur = (b) => b.mins || Math.max(0, timeToMin(b.end) - timeToMin(b.start));
 const WD = ['日', '一', '二', '三', '四', '五', '六'];
