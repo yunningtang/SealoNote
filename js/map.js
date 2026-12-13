@@ -10,7 +10,7 @@ function loadLeaflet() {
   });
   return loading;
 }
-const DAY_COLORS = ['#2f6fed', '#e0723a', '#2c9a6b', '#a45bd6', '#d24d7a', '#c79a1e', '#1f9bb5'];
+export const DAY_COLORS = ['#2f6fed', '#e0723a', '#2c9a6b', '#a45bd6', '#d24d7a', '#c79a1e', '#1f9bb5'];
 const KIND_COLORS = { wish: '#e39a2d', live: '#2c9a6b', trip: '#2f6fed' };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -39,8 +39,12 @@ export function mountMap(el, { markers = [], onSelect } = {}) {
   const draw = () => {
     if (!map) return;
     layer.clearLayers();
+    // 每一天一条实线（那一天的颜色），天和天之间用灰色虚线接起来
     const route = markers.filter((m, i) => String(m.id).startsWith('stop:') && !(i && markers[i - 1].lat === m.lat && markers[i - 1].lng === m.lng));
-    if (route.length > 1) L.polyline(route.map((m) => [m.lat, m.lng]), { color: dark() ? '#9db4d8' : '#3b4252', weight: 2, opacity: .7, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(layer);
+    for (let i = 1; i < route.length; i++) {
+      const a = route[i - 1], b = route[i], same = a.day === b.day;
+      L.polyline([[a.lat, a.lng], [b.lat, b.lng]], same ? { color: DAY_COLORS[(b.day || 0) % DAY_COLORS.length], weight: 3, opacity: .85, lineCap: 'round', interactive: false } : { color: dark() ? '#9db4d8' : '#6b7280', weight: 2, opacity: .7, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(layer);
+    }
     let n = 0; const seen = new Set();
     markers.forEach((m) => {
       // 同一个地方排了好几项时只画一个点，不然数字叠在一起

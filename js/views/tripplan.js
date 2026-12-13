@@ -13,6 +13,41 @@ import { askPrompt } from '../confirm.js';
 import { linkedPage } from './notes.js';
 import { go, toast } from '../nav.js';
 
+// ---- 路线：两点间的直线距离、大概怎么走、一天里怎么排最顺 ----
+const located = (x) => typeof x.lat === 'number' && typeof x.lng === 'number';
+export const kmBetween = (a, b) => { const R = 6371, r = Math.PI / 180, dy = (b.lat - a.lat) * r, dx = (b.lng - a.lng) * r; const h = Math.sin(dy / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dx / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const kmText = (k) => (k < 1 ? `${Math.max(50, Math.round(k * 20) * 50)} 米` : k < 10 ? `${k.toFixed(1)} 公里` : `${Math.round(k)} 公里`);
+const durText = (min) => (min < 60 ? `${Math.max(1, Math.round(min))} 分钟` : `${(min / 60).toFixed(min < 600 ? 1 : 0).replace(/\.0$/, '')} 小时`);
+// 直线距离估出来的，只是个大概：近的走路，城里坐车，远的城际，再远就飞
+export const legOf = (a, b) => {
+  const k = kmBetween(a, b); if (k < 0.05) return null;
+  if (k <= 1.5) return { k, mode: 'walk', icon: 'user', text: `步行约 ${durText(k * 1.3 / 4.8 * 60)}` };
+  if (k <= 40) return { k, mode: 'drive', icon: 'send', text: `车程约 ${durText(k * 1.4 / 28 * 60 + 5)}` };
+  if (k <= 500) return { k, mode: 'drive', icon: 'send', text: `车 / 火车约 ${durText(k * 1.25 / 75 * 60)}` };
+  return { k, mode: 'fly', icon: 'send', text: `飞行约 ${durText(k / 780 * 60 + 40)}` };
+};
+const dayKm = (items) => { const pts = items.filter(located); let t = 0; for (let i = 1; i < pts.length; i++) t += kmBetween(pts[i - 1], pts[i]); return t; };
+const gmaps = (pts) => `https://www.google.com/maps/dir/${pts.map((x) => x.lat.toFixed(5) + ',' + x.lng.toFixed(5)).join('/')}`;
+// 一天里有坐标的那几项重新排顺序：第一项当起点不动，最后一项是住宿的话也不动，中间用最近邻 + 2-opt 找最短的走法。
+// 时间按原来的先后重新发给新顺序，没坐标的项留在原位。返回 null 表示没什么可优化的。
+export function optimizeDay(items) {
+  const idx = items.map((x, i) => (located(x) ? i : -1)).filter((i) => i >= 0); if (idx.length < 4) return null;
+  const pts = idx.map((i) => items[i]); const n = pts.length; const fixEnd = pts[n - 1].kind === 'stay' || pts[n - 1].kind === 'move';
+  const len = (o) => { let t = 0; for (let i = 1; i < o.length; i++) t += kmBetween(pts[o[i - 1]], pts[o[i]]); return t; };
+  const before = len(pts.map((_, i) => i));
+  const mid = []; for (let i = 1; i < (fixEnd ? n - 1 : n); i++) mid.push(i);
+  let order = [0]; const left = new Set(mid);
+  while (left.size) { const cur = order[order.length - 1]; let best = -1, bd = Infinity; left.forEach((j) => { const d = kmBetween(pts[cur], pts[j]); if (d < bd) { bd = d; best = j; } }); order.push(best); left.delete(best); }
+  if (fixEnd) order.push(n - 1);
+  const hi = fixEnd ? order.length - 2 : order.length - 1;
+  for (let improved = true, guard = 0; improved && guard < 50; guard++) { improved = false;
+    for (let i = 1; i < hi; i++) for (let j = i + 1; j <= hi; j++) { const cand = [...order.slice(0, i), ...order.slice(i, j + 1).reverse(), ...order.slice(j + 1)]; if (len(cand) < len(order) - 1e-6) { order = cand; improved = true; } } }
+  const after = len(order); if (before - after < Math.max(0.3, before * 0.05)) return null;
+  const times = pts.map((x) => x.time).filter(Boolean).sort(); const withTime = pts.map((x) => !!x.time);
+  const out = [...items]; let ti = 0;
+  order.forEach((o, k) => { out[idx[k]] = { ...pts[o], time: withTime[k] ? times[ti++] || null : null }; });
+  return { items: out, saved: before - after };
+}
 const KIND_ICON = { sight: 'pin', food: 'heart', stay: 'home', move: 'send', other: 'star' };
 const dayCount = (p) => { if (p.date && p.end && p.end >= p.date) return Math.min(21, Math.round((parseDate(p.end) - parseDate(p.date)) / 864e5) + 1); return Math.max(1, Math.min(21, (p.days || []).length || 3)); };
 // 天数跟着日期走：多了的天如果是空的就去掉，不够就补空的
@@ -113,7 +148,7 @@ function BookingModal({ open, onClose, onSave }) {
 
 /* ---------- 一趟行程 ---------- */
 const TABS = [['plan', '行程'], ['ideas', '想法'], ['book', '预订'], ['cal', '日历'], ['chat', '对话'], ['media', '照片']];
-export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop }) {
+export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop, dayFocus, onDayFocus }) {
   const [tab, setTab] = useState(autoAsk ? 'chat' : (p.days || []).some((d) => d.items && d.items.length) ? 'plan' : (p.chat || []).length ? 'chat' : 'plan');
   const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [undo, setUndo] = useState(null); // 汤圆上一次改之前的行程
@@ -155,7 +190,23 @@ export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop
   };
   const patchItem = (id, patch) => setDays(days.map((d) => ({ items: d.items.map((x) => (x.id === id ? { ...x, ...patch } : x)) })));
   const delItem = (id) => setDays(days.map((d) => ({ items: d.items.filter((x) => x.id !== id) })));
+  const moveItem = (id, dir) => setDays(days.map((d) => { const i = d.items.findIndex((x) => x.id === id), j = i + dir; if (i < 0 || j < 0 || j >= d.items.length) return d; const it = [...d.items]; const a = it[i], b = it[j]; it[i] = { ...b, time: a.time }; it[j] = { ...a, time: b.time }; return { items: it }; }));
+  const moveToDay = (id, to) => { const x = days.flatMap((d) => d.items).find((y) => y.id === id); if (!x) return; setDays(days.map((d, i) => { const rest = d.items.filter((y) => y.id !== id); return { items: i === to ? [...rest, x].sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1) : rest }; })); };
+  const optimize = (which) => {
+    const prev = days; let saved = 0;
+    const next = days.map((d, i) => { if (which != null && which !== i) return d; const r = optimizeDay(d.items); if (!r) return d; saved += r.saved; return { items: r.items }; });
+    if (!saved) { toast(which == null ? '现在的顺序已经挺顺了' : '这一天的顺序已经挺顺了'); return; }
+    setDays(next); toast(`重新排了顺序，少走约 ${kmText(saved)}`, { label: '撤销', onClick: () => setDays(prev) });
+  };
+  const dayMenu = (e, i) => { e.stopPropagation(); const pts = days[i].items.filter(located); ctxMenu(e, [
+    { label: dayFocus === i ? '地图上看全部' : '地图上只看这一天', icon: 'pin', onClick: () => onDayFocus && onDayFocus(dayFocus === i ? null : i) },
+    { label: '把这一天排顺一点', icon: 'refresh', onClick: () => optimize(i) },
+    pts.length > 1 && { label: '在 Google 地图里看路线', icon: 'globe', onClick: () => window.open(gmaps(pts), '_blank', 'noopener') },
+  ].filter(Boolean)); };
+  const totalKm = days.reduce((t, d) => t + dayKm(d.items), 0);
   const itemMenu = (e, x) => ctxMenu(e, [
+    { label: '上移', icon: 'up', onClick: () => moveItem(x.id, -1) }, { label: '下移', icon: 'down', onClick: () => moveItem(x.id, 1) },
+    ...(days.length > 1 ? [{ label: '挪到另一天', icon: 'calendar', onClick: (ev) => setTimeout(() => ctxMenu(e, days.map((_, i) => ({ label: `第 ${i + 1} 天`, icon: 'calendar', onClick: () => moveToDay(x.id, i) }))), 0) }] : []), 'sep',
     { label: '改名字', icon: 'edit', onClick: async () => { const v = await askPrompt('', x.title, { title: '改名字' }); if (v && v.trim()) patchItem(x.id, { title: v.trim() }); } },
     { label: '改时间', icon: 'clock', onClick: async () => { const v = await askPrompt('', x.time || '', { title: '改时间', placeholder: '09:30，留空就是不定时间' }); if (v == null) return; const m = v.trim().match(/^(\d{1,2})[:：](\d{2})$/); patchItem(x.id, { time: m && +m[1] < 24 && +m[2] < 60 ? `${pad(+m[1])}:${m[2]}` : null }); } },
     'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => delItem(x.id) },
@@ -193,18 +244,18 @@ export function PlanView({ plan: p, autoAsk, onAsked, onBack, selStop, onSelStop
 
     <div class="tv-body">
       ${tab === 'plan' && html`
-        <h3 class="tv-sec">行程<small>${days.length} 天</small></h3>
+        <h3 class="tv-sec">行程<small>${days.length} 天${totalKm >= 1 ? ` · 全程约 ${kmText(totalKm)}` : ''}</small>${days.some((d) => d.items.filter(located).length >= 4) && html`<span class="flex1"></span><button type="button" class="tv-opt" title="每天里的地点重新排顺序，少走回头路；每天的第一项和住宿不动" onClick=${() => optimize(null)}><${Icon} name="refresh" size=${13} />优化路线</button>`}</h3>
         ${empty && !busy && html`<div class="tv-start"><b>开始安排行程</b><p>${ai ? '在下面告诉汤圆想怎么玩，或者自己一项项加。' : '在每一天下面点「添加」，把想去的地方放进去。'}</p></div>`}
         ${busy && empty && html`<div class="tp-wait"><span class="pl-busy"></span>汤圆在排行程…</div>`}
         ${days.map((d, i) => html`<section class=${'tv-day ' + (shut[i] ? 'shut' : '')} key=${i}>
-          <button type="button" class="tv-day-h" aria-expanded=${String(!shut[i])} onClick=${() => setShut((s) => ({ ...s, [i]: !s[i] }))}><${Icon} name="down" size=${15} /><b>第 ${i + 1} 天</b>${dayLabel(p, i) && html`<small>${dayLabel(p, i)}</small>`}${shut[i] && d.items.length > 0 && html`<small class="n">${d.items.length} 项</small>`}</button>
+          <button type="button" class="tv-day-h" aria-expanded=${String(!shut[i])} onClick=${() => setShut((s) => ({ ...s, [i]: !s[i] }))}><${Icon} name="down" size=${15} /><b>第 ${i + 1} 天</b>${dayLabel(p, i) && html`<small>${dayLabel(p, i)}</small>`}${shut[i] && d.items.length > 0 && html`<small>${d.items.length} 项</small>`}<span class="flex1"></span>${dayKm(d.items) >= 1 && html`<small class="km">${kmText(dayKm(d.items))}</small>`}<span class=${'tv-day-m ' + (dayFocus === i ? 'on' : '')} role="button" tabindex="0" title="这一天" onClick=${(e) => dayMenu(e, i)}><${Icon} name=${dayFocus === i ? 'pin' : 'dots'} size=${14} /></span></button>
           ${!shut[i] && html`<div class="tv-day-b">
-            ${d.items.map((x) => html`<div class=${'tp-it ' + (selStop === 'stop:' + x.id ? 'on' : '')} key=${x.id} onClick=${() => x.lat != null && onSelStop('stop:' + x.id)} onContextMenu=${(e) => itemMenu(e, x)}>
+            ${d.items.map((x, xi) => { const prev = located(x) ? [...d.items.slice(0, xi)].reverse().find(located) : null; const leg = prev && legOf(prev, x); return html`${leg && html`<a class="tp-leg" data-mode=${leg.mode} href=${gmaps([prev, x])} target="_blank" rel="noopener" title="在 Google 地图里看这一段"><i></i>${kmText(leg.k)} · ${leg.text}</a>`}<div class=${'tp-it ' + (selStop === 'stop:' + x.id ? 'on' : '')} key=${x.id} onClick=${() => x.lat != null && onSelStop('stop:' + x.id)} onContextMenu=${(e) => itemMenu(e, x)}>
               <span class="tp-t">${x.time || ''}</span>
               <span class="tp-ic" data-kind=${x.kind}><${Icon} name=${KIND_ICON[x.kind] || 'star'} size=${13} /></span>
               <div class="tp-tx"><b>${x.title}</b>${(x.place || x.note) && html`<small>${[x.place, x.note].filter(Boolean).join(' · ')}</small>`}</div>
               <button type="button" class="tp-x" title="删除" onClick=${(e) => { e.stopPropagation(); delItem(x.id); }}><${Icon} name="x" size=${12} /></button>
-            </div>`)}
+            </div>`; })}
             ${adding === i ? html`<input class="tp-add-in" autofocus value=${addTxt} placeholder="09:30 逛老城区（时间可以不写）" onInput=${(e) => setAddTxt(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing) addItem(i); else if (e.key === 'Escape') { setAdding(-1); setAddTxt(''); } }} onBlur=${() => addItem(i)} />`
               : html`<button type="button" class="tp-add" onClick=${() => { setAdding(i); setAddTxt(''); }}><${Icon} name="plus" size=${13} />添加</button>`}
           </div>`}

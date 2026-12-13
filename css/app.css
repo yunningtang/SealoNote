@@ -5867,3 +5867,27 @@ html[data-skin="liquid"][data-theme="dark"] .modal{background:#232840}
 .ex-map .leaflet-control-attribution{font-size:10px;background:color-mix(in srgb,var(--paper) 70%,transparent);color:var(--text-3);border-radius:6px 0 0 0}.ex-map .leaflet-control-attribution a{color:inherit}
 .ex-map .leaflet-control-attribution{margin:0 14px 6px 0;border-radius:6px}
 html[data-theme="dark"] .ex-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.7)}
+/* 探索：地图可拖宽、可放大；路线 */
+:root{--exmap:620px}
+.ex2{grid-template-columns:minmax(340px,1fr) 6px minmax(300px,var(--exmap));gap:10px}
+.ex-split{align-self:stretch;position:sticky;top:60px;height:calc(100vh - 84px);margin:0}
+.ex-right.full{position:fixed;inset:10px;top:10px;height:auto;z-index:95}
+.ex-right.full .ex-globe{box-shadow:0 20px 60px -20px rgba(0,0,0,.5)}
+.ex-days{position:absolute;left:12px;bottom:12px;z-index:500;display:flex;flex-wrap:wrap;gap:4px;max-width:calc(100% - 140px);padding:4px;border-radius:999px;background:var(--paper);box-shadow:0 2px 10px -3px rgba(0,0,0,.3)}
+.ex-days button{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;font-size:.75rem;color:var(--text-2)}
+.ex-days button i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.ex-days button.on{background:var(--text);color:var(--paper)}
+@media(hover:hover){.ex-days button:not(.on):hover{background:var(--hover)}}
+.tv-sec{display:flex;align-items:baseline;gap:8px}
+.tv-opt{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);font-size:.75rem;font-weight:500;color:var(--text-2);align-self:center}
+@media(hover:hover){.tv-opt:hover{background:var(--hover);color:var(--text)}}
+.tv-day-h small.km{color:var(--text-4);font-size:.75rem}
+.tv-day-m{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;color:var(--text-3);opacity:0;transition:opacity .15s}
+.tv-day-h .tv-day-m .ic{transform:none!important;transition:none}
+.tv-day-h:hover .tv-day-m,.tv-day-m.on,.tv-day-m:focus-visible{opacity:1}.tv-day-m.on{color:rgb(var(--ac))}
+@media(hover:hover){.tv-day-m:hover{background:var(--hover)}}@media(hover:none){.tv-day-m{opacity:.7}}
+.tp-leg{display:flex;align-items:center;gap:8px;margin:0 0 0 62px;padding:1px 0;font-size:.6875rem;color:var(--text-4);text-decoration:none;width:max-content;max-width:100%}
+.tp-leg i{width:0;height:16px;border-left:2px dotted var(--line-2);margin:0 6px 0 5px}
+.tp-leg[data-mode="fly"] i{border-left-style:dashed}
+@media(hover:hover){.tp-leg:hover{color:var(--text-2)}}
+@media(max-width:900px){.ex2{grid-template-columns:1fr}.ex-split{display:none}}
