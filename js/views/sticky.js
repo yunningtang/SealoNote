@@ -113,7 +113,7 @@ export function TodayPane({ s, now }) {
     <div class="sk-day"><b>${mdLabel(now, true)}</b>${(stars.length + rest.length) > 0 && html`<span>${stars.length + open.length} 件待办${blocks.length ? ` · ${blocks.length} 个时间块` : ''}</span>`}</div>
     <${NowCard} />
     <div class="sk-add2"><${Icon} name="plus" size=${14} /><input type="text" value=${text} placeholder="加一件事，回车（「3点 组会」会带上时间）" onInput=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing) add(); if (e.key === 'Escape') setText(''); }} /></div>
-    ${empty ? html`<p class="sk-none"><b>今天没有要做的事了</b><span>在上面写一件，回车就加上</span></p>`
+    ${empty ? html`<p class="sk-none"><b>今天没有要做的事了</b></p>`
       : html`<div class="sk-ls">${stars.map((t) => todoRow(t))}${stars.length > 0 && rest.length > 0 && html`<i class="sk-sep"></i>`}${rest.map((r) => (r.t ? todoRow(r.t, { late: r.late }) : blkRow(r.b)))}</div>`}
     ${done.length > 0 && html`<div class="sk-done">
       <button type="button" class="sk-fold" onClick=${() => { setDoneOpen(!doneOpen); lsSet('ytos.sk.done', doneOpen ? '0' : '1'); }}><${Icon} name=${doneOpen ? 'down' : 'right'} size=${11} />今天完成了 ${done.length} 件</button>
@@ -132,7 +132,7 @@ function usePomo() {
 export function NowCard() {
   const st = usePomo();
   if (st.phase === 'idle' && !st.review) return null;
-  if (st.phase === 'idle') return html`<div class="now-card rv"><div class="nc-k">这一轮结束了</div><div class="nc-t">${st.review.label || '专注'} · ${st.review.mins} 分钟</div><div class="nc-acts"><button type="button" class="nc-main" onClick=${() => openMain('focus')}>记一下做到哪了</button><button type="button" onClick=${() => pomo.dismissReview()}>不记了</button></div></div>`;
+  if (st.phase === 'idle') return html`<div class="now-card rv"><div class="nc-k">这一轮结束了</div><div class="nc-t">${st.review.label || '专注'} · ${st.review.mins} 分钟</div><div class="nc-acts"><button type="button" class="nc-main" onClick=${() => openMain('focus')}>记一下</button><button type="button" onClick=${() => pomo.dismissReview()}>不记了</button></div></div>`;
   const rem = pomo.remaining(); const total = pomo.total(); const pct = total ? Math.min(100, Math.max(0, 100 - (rem / total) * 100)) : 0;
   // 一行：大号剩余时间 + 状态/名字 + 三个圆图标按钮；底下一条细进度。比原来矮一半，不抢下面待办的位置
   const brk = st.phase === 'break';
@@ -394,7 +394,7 @@ export function StickiesPage() {
   const add = () => setFresh(addSticky().id);
   return html`<div class="stp stp2" style=${`--stk-a:${Math.round(alpha * 100)}%`}>
     <div class="stp2-h">
-      <div><h1>便利贴</h1><p>${list.length ? `${list.length} 张 · 每张都是一页笔记，自动保存` : '随手记的东西贴在这里'}</p></div>
+      <div><h1>便利贴</h1><p>${list.length ? `${list.length} 张` : ''}</p></div>
       <span class="flex1"></span>
       <button type="button" class="btn sm ghost" onClick=${() => setPick(true)}><${Icon} name="note" size=${14} />从笔记添加</button>
       <div class="stp2-pop">

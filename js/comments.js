@@ -85,7 +85,7 @@ export function CommentsPanel({ note, open, draft, focusBid, onClose, onDraftDon
       ${draft && html`<div class="cmt-th draft"><button class="cmt-q" onClick=${() => jumpTo(draft.bid)}>${draft.quote || '（整块）'}</button>
         <textarea ref=${inRef} value=${txt} rows="3" placeholder="写评论…（Enter 发表，Shift+Enter 换行）。问汤圆的话，发表后点「发给汤圆」" onInput=${(e) => setTxt(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); post(); } }}></textarea>
         <div class="cmt-foot"><button class="btn sm primary" disabled=${!txt.trim()} onClick=${post}>发表</button><button class="btn sm ghost" onClick=${onDraftDone}>取消</button></div></div>`}
-      ${list.length === 0 && !draft && html`<div class="cmt-empty"><${Icon} name="chat" size=${22} /><p>还没有评论。选中一段文字，或右键任何块 → 「评论…」。</p><p class="muted">评论可以发给汤圆：问它问题，或者让它改那一段。</p></div>`}
+      ${list.length === 0 && !draft && html`<div class="cmt-empty"><${Icon} name="chat" size=${22} /><p>还没有评论。选中一段文字，或右键任何块 → 「评论…」。</p></div>`}
       ${list.map((t) => html`<${Thread} key=${t.id} note=${note} t=${t} focus=${focusBid === t.bid} />`)}
     </div>
   </aside>`;

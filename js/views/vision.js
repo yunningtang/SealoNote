@@ -62,7 +62,7 @@ export default function Vision() {
   return html`<div>
     <div class="vision-grid">
       <div class="stack">
-        <${Card} title="显化 · 肯定句" sub="用现在时写，像已经发生一样。总览页每天会轮换显示一条。">
+        <${Card} title="显化 · 肯定句" sub="总览页每天轮换显示一条">
           <div class=${'aff-write ' + (txt.trim() ? 'has' : '')}>
             <${AutoTextarea} value=${txt} placeholder="我正在…" rows="1" onInput=${(e) => setTxt(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addStatement(); } }} />
             <div class="aff-write-f"><span class="flex1"></span><${Btn} small kind="primary" disabled=${!txt.trim()} onClick=${addStatement}>写下<//></div>
@@ -73,7 +73,7 @@ export default function Vision() {
             <div class="acts"><${IconBtn} icon="dots" size=${14} title="更多…" onClick=${(e) => ctxMenu(e, affMenu(st), '肯定句')} /></div>
           </li>`)}</ol>`}
         <//>
-        <${Card} class="grow" title="愿景板" sub="上传照片、贴图片链接，或只写一句话。" action=${html`<${Btn} small icon="plus" onClick=${() => setBoardModal(true)}>添加<//>`}>
+        <${Card} class="grow" title="愿景板" action=${html`<${Btn} small icon="plus" onClick=${() => setBoardModal(true)}>添加<//>`}>
           ${v.board.length === 0 ? html`<${Empty} icon="image" text="把想去的地方、想成为的样子贴上来。" />` : html`<div class="board">${v.board.map((b) => html`<div class=${'bi ' + (b.img ? '' : 'txt')} key=${b.id} ...${dragProps('board', { id: b.id })} ...${dropProps('board', (d, { after }) => { if (d.id === b.id) return; update((dd) => { const l = dd.vision.board; const from = l.findIndex((x) => x.id === d.id); const [mv] = l.splice(from, 1); let to = l.findIndex((x) => x.id === b.id); if (after) to++; l.splice(to, 0, mv); }); }, { position: true })} onContextMenu=${(e) => ctxMenu(e, [b.img && { label: '打开图片', icon: 'external', onClick: () => window.open(b.img, '_blank', 'noopener') }, { label: '改说明', icon: 'edit', onClick: async () => { const v2 = await askPrompt('说明 / 文字', b.img ? b.caption : b.text, { title: '愿景板' }); if (v2 !== null) update((d) => { const x = d.vision.board.find((y) => y.id === b.id); if (b.img) x.caption = v2; else x.text = v2; }); } }, 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => update((d) => { d.vision.board = d.vision.board.filter((y) => y.id !== b.id); }) }], '愿景板')}>
             ${b.img ? html`<img src=${b.img} alt=${b.caption} loading="lazy" />${b.caption && html`<div class="cap">${b.caption}</div>`}` : html`<span class="q">“</span>${b.text}<span class="q end">”</span>`}
             <button class="ibtn del" title="更多…" onClick=${(e) => e.currentTarget.parentElement.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: e.clientX, clientY: e.clientY }))}><${Icon} name="dots" size=${13} /></button>

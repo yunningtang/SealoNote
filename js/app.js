@@ -100,7 +100,7 @@ function MoreSheet({ s, onClose, openNav }) {
       <div class="ms-grid">${MORE_TILES.map(([h, n, ic, bg, fg]) => html`<a key=${h} href=${'#/' + h} onClick=${onClose}><span class="ms-ic" style=${`background:${bg};color:${fg}`}><${Icon} name=${ic} size=${26} /></span><span>${n}</span>${badge[h] > 0 && html`<b class="ms-badge">${badge[h]}</b>`}</a>`)}</div>
       <div class="ms-list">
         <div class="ms-row"><${Icon} name="moon" size=${20} /><span class="flex1">外观</span><div class="ms-seg" role="radiogroup" aria-label="外观">${[['light', '浅色'], ['dark', '深色'], ['auto', '自动']].map(([v, l]) => html`<button type="button" role="radio" aria-checked=${theme === v} class=${theme === v ? 'on' : ''} onClick=${() => update((d) => { d.settings.theme = v; })}>${l}</button>`)}</div></div>
-        <button type="button" class="ms-row" onClick=${openNav}><${Icon} name="sidebar" size=${20} /><span class="flex1">完整导航</span><small>笔记本 · 页面</small><${Icon} name="right" size=${14} /></button>
+        <button type="button" class="ms-row" onClick=${openNav}><${Icon} name="sidebar" size=${20} /><span class="flex1">完整导航</span><${Icon} name="right" size=${14} /></button>
         <a class="ms-row ms-me" href="#/settings" onClick=${onClose}><span class="ms-av">${s.profile.avatar ? html`<img src=${s.profile.avatar} alt="" />` : (s.profile.name || 'R')[0]}</span><span class="flex1"><b>${s.profile.name}</b><small>${s.settings.lastSync ? '已同步' : '本地存储'} · 头像与帐号</small></span><${Icon} name="right" size=${14} /></a>
       </div>
     </section>

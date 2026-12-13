@@ -263,7 +263,7 @@ export default function Settings() {
         </div>`}
       </section>
       ${!connected && login && login.cloud && html`<section class="card sx-login">
-        <div class="sx-login-h"><span class="sx-seal" aria-hidden="true"><svg viewBox="0 0 120 100" width="34"><path d="M16 74 C12 42 32 12 60 12 C88 12 108 42 104 74 C102 88 84 92 60 92 C36 92 18 88 16 74 Z" fill="#EEF0F3" stroke="currentColor" stroke-width="4"></path><circle cx="42" cy="52" r="6" fill="currentColor"></circle><circle cx="78" cy="52" r="6" fill="currentColor"></circle><circle cx="33" cy="63" r="4" fill="#F2C3B8" opacity=".7"></circle><circle cx="87" cy="63" r="4" fill="#F2C3B8" opacity=".7"></circle></svg></span><div><b>登录 sealonote</b><small>换一台设备，数据也在</small></div></div>
+        <div class="sx-login-h"><span class="sx-seal" aria-hidden="true"><svg viewBox="0 0 120 100" width="34"><path d="M16 74 C12 42 32 12 60 12 C88 12 108 42 104 74 C102 88 84 92 60 92 C36 92 18 88 16 74 Z" fill="#EEF0F3" stroke="currentColor" stroke-width="4"></path><circle cx="42" cy="52" r="6" fill="currentColor"></circle><circle cx="78" cy="52" r="6" fill="currentColor"></circle><circle cx="33" cy="63" r="4" fill="#F2C3B8" opacity=".7"></circle><circle cx="87" cy="63" r="4" fill="#F2C3B8" opacity=".7"></circle></svg></span><div><b>登录 sealonote</b></div></div>
         <${SignIn} />
       </section>`}
       ${authMsg && authMsg !== 'ok' && html`<p class="sx-err block">${authMsg === 'need-invite' ? '这个 Google 帐号还没注册，先填邀请码再继续。' : '登录失败：' + authMsg}</p>`}
@@ -278,7 +278,7 @@ export default function Settings() {
       ${connected && !cloudUser && html`<${Group} title="同步">${ghRows}<//>`}
       ${!connected && html`<${Group} title=${login && login.cloud ? '其他同步方式' : '同步'}>${ghRows}<//>`}
     </div>`,
-    look: () => html`<${Page} title="外观" sub="颜色、主题和质感">
+    look: () => html`<${Page} title="外观">
       <${Group} title="界面">
         <${Row} icon="globe" label="语言 / Language" hint="只换界面上的字，你写的内容不变"><${Seg} options=${[{ v: 'zh', label: '中文' }, { v: 'en', label: 'English' }]} value=${getLang()} onChange=${(v) => v !== getLang() && setLang(v)} /><//>
         <${Row} icon="moon" label="深浅色"><${Seg} options=${[{ v: 'auto', label: '跟随系统' }, { v: 'light', label: '浅色' }, { v: 'dark', label: '深色' }]} value=${s.settings.theme} onChange=${(v) => update((d) => { d.settings.theme = v; })} /><//>
@@ -291,9 +291,9 @@ export default function Settings() {
         <${Row} icon="sparkle" label="毛玻璃" hint="老电脑上可能会卡"><${Switch} label="毛玻璃" on=${s.settings.fx === 'full'} onChange=${(v) => update((d) => { d.settings.fx = v ? 'full' : 'lite'; })} /><//>
       <//>
     <//>`,
-    dash: () => html`<${Page} title="总览" sub="打开时先看哪一页，总览上显示哪些卡片">
+    dash: () => html`<${Page} title="总览">
       <${Group} title="打开">
-        <${Row} icon="sun" label="打开时显示" hint="打开网页或桌面版时先进哪一页"><${Seg} value=${s.settings.startPage || 'today'} onChange=${(v) => update((d) => { d.settings.startPage = v; })} options=${[{ v: 'today', label: '今天' }, { v: 'home', label: '总览' }, { v: 'last', label: '上次看的' }]} /><//>
+        <${Row} icon="sun" label="打开时显示"><${Seg} value=${s.settings.startPage || 'today'} onChange=${(v) => update((d) => { d.settings.startPage = v; })} options=${[{ v: 'today', label: '今天' }, { v: 'home', label: '总览' }, { v: 'last', label: '上次看的' }]} /><//>
       <//>
       <${Group} title="总览上的卡片">
         ${WIDGETS.map(([id, label]) => html`<${Row} key=${id} icon=${WIDGET_ICON[id] || 'grid'} label=${label}><${Switch} label=${label} on=${!dash.hidden.includes(id)} onChange=${(v) => update((d) => { d.settings.dash = toggleWidget(d.settings.dash, id, v); })} /><//>`)}
@@ -303,7 +303,7 @@ export default function Settings() {
         <${Row} icon="clock" label="倒计时" hint="倒数 deadline / 正计时纪念日，可以分类、换背景"><${Switch} label="侧栏显示倒计时" on=${s.settings.cdNav !== false} onChange=${(v) => update((d) => { d.settings.cdNav = v; })} /><//>
       <//>
     <//>`,
-    seal: () => html`<${Page} title="汤圆" sub="角落里的小海豹">
+    seal: () => html`<${Page} title="汤圆">
       <${Group} title="窗口里的汤圆">
         <${Row} icon="eye" label="显示汤圆"><${Switch} label="显示汤圆" on=${s.settings.seal !== false} onChange=${(v) => update((d) => { d.settings.seal = v; })} /><//>
         <${Row} icon="right" label="闲时贴边" hint="没人理时缩到屏幕边"><${Switch} label="闲时贴边" on=${s.settings.sealTuck !== false} onChange=${(v) => update((d) => { d.settings.sealTuck = v; })} /><//>
@@ -320,7 +320,7 @@ export default function Settings() {
         </div>
       <//>
     <//>`,
-    ai: () => html`<${Page} title="AI" sub=${login && login.ai ? `当前模型 ${login.aiModel || '服务器配置'}` : '汤圆用来理解你说的话'}>
+    ai: () => html`<${Page} title="AI" sub=${login && login.ai ? `当前模型 ${login.aiModel || '服务器配置'}` : ''}>
       <${Group} title="模型">
         <${Row} icon="cloud" label="来源" hint=${ai.provider === 'deepseek' || ai.provider === 'anthropic' ? '密钥只存在这台浏览器里' : ''}><${Seg} options=${[{ v: 'server', label: '内置' }, { v: 'deepseek', label: 'DeepSeek' }, { v: 'anthropic', label: 'Claude' }, { v: 'local', label: '不用' }]} value=${ai.provider} onChange=${(v) => saveAi({ provider: v })} /><//>
         ${(ai.provider === 'deepseek' || ai.provider === 'anthropic') && html`
@@ -349,7 +349,7 @@ export default function Settings() {
         <${Row} icon="x" label="取消所有授权" hint=${s.settings.mcpEpoch ? '上次取消：' + new Date(s.settings.mcpEpoch).toLocaleString('zh-CN', { hour12: false }) : '所有已经连上的 Claude 都会立刻断开，要用得重新连接'}><button class="sx-btn" disabled=${!connected} onClick=${async () => { if (!(await askConfirm('所有连上 SealoNote 的 Claude 都会断开，之后要重新点「连接」授权。', { title: '取消所有授权？', ok: '取消授权' }))) return; update((d) => { d.settings.mcpEpoch = Date.now(); }); run(() => smartSync(), '已取消，所有连接都断开了'); }}>取消授权</button><//>
       <//>
     <//>`,
-    prompts: () => html`<${Page} title="提示词" sub="常用的话，在汤圆输入框里一点就填进去">
+    prompts: () => html`<${Page} title="提示词">
       <${PromptsCard} s=${s} />
     <//>`,
     data: () => html`<${Page} title="数据" sub=${`待办 ${s.todos.length} · 笔记 ${s.notes.length} · 书 ${s.books.length} · 收藏 ${s.links.length}`}>

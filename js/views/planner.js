@@ -52,7 +52,7 @@ function WeekBoard() {
       <div class="row small muted">${done}/${total} 完成<div style="width:120px"><${Progress} value=${total ? (done / total) * 100 : 0} /></div></div>
     </div>
     <${Card} class="focus-box">
-      <div class="fb-h"><b>本周焦点</b><span class="muted small">这一周最重要的三件事</span></div>
+      <div class="fb-h"><b>本周焦点</b></div>
       <ol class="focus3">${[0, 1, 2].map((i) => { const lines = (wk.focus || '').split('\n').map((l) => l.replace(/^\s*\d+[.、)]\s*/, '')); return html`<li key=${i}><span class="n">${i + 1}</span><input type="text" value=${lines[i] || ''} placeholder=${['这周最重要的一件事…', '第二件…', '第三件…'][i]} onInput=${(e) => setWeek((w) => { const ls = (w.focus || '').split('\n').map((l) => l.replace(/^\s*\d+[.、)]\s*/, '')); while (ls.length < 3) ls.push(''); ls[i] = e.target.value; w.focus = ls.slice(0, 3).join('\n').replace(/\n+$/, ''); })} onKeyDown=${(e) => { if (e.key === 'Enter' && i < 2) { e.preventDefault(); const nx = e.target.closest('li').nextElementSibling; nx && nx.querySelector('input').focus(); } }} /></li>`; })}</ol>
     <//>
     <div class="week">
@@ -70,7 +70,7 @@ function WeekBoard() {
         <//>`;
       })}
     </div>
-    <${Card} title="周回顾" sub="周末花十分钟：这周学到了什么、下周要调整什么">
+    <${Card} title="周回顾">
       <${AutoTextarea} class="review-ta" rows="3" value=${wk.review} placeholder="这周学到了什么？哪里卡住了？下周想换个什么做法…" onInput=${(e) => setWeek((w) => { w.review = e.target.value; })} />
     <//>
     <${TodoModal} open=${!!editing} todo=${editing} onClose=${() => setEditing(null)} />
@@ -99,12 +99,12 @@ export function BlockModal({ open, block, onClose, date, start = '09:00', kind =
     <span class="flex1"></span><${Btn} kind="ghost" onClick=${onClose}>取消<//><${Btn} kind="primary" icon="check" onClick=${save}>保存<//>`}>
     <div class="form">
       ${!block && html`<${Seg} options=${[{ v: 'block', label: '时间块' }, { v: 'check', label: '检查点' }]} value="check" onChange=${setType} />`}
-      <${Field} label="到这个时间，应该做到哪" hint="写一个能数的目标，到点一眼就知道达没达成"><input type="text" autofocus value=${f.title} placeholder="剪完 14 个视频" onInput=${(e) => set('title', e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && save()} /><//>
+      <${Field} label="到这个时间，应该做到哪"><input type="text" autofocus value=${f.title} placeholder="剪完 14 个视频" onInput=${(e) => set('title', e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && save()} /><//>
       <div class="grid3">
         <${Field} label="日期"><${DateInput} value=${f.date} clearable=${false} onChange=${(v) => set('date', v)} /><//>
         <${Field} label="时间"><${TimeInput} value=${f.start} clearable=${false} onChange=${(v) => setF({ ...f, start: v, end: v })} /><//>
       </div>
-      <${Field} label="没达成怎么办（可选）" hint="提前想好，到时候不用纠结"><input type="text" value=${f.note || ''} placeholder="不到 10 个就只做裁剪和导出" onInput=${(e) => set('note', e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && save()} /><//>
+      <${Field} label="没达成怎么办（可选）"><input type="text" value=${f.note || ''} placeholder="不到 10 个就只做裁剪和导出" onInput=${(e) => set('note', e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && save()} /><//>
     </div>
   <//>`;
   return html`<${Modal} open=${open} onClose=${onClose} title=${block ? '编辑时间块' : '新建时间块'} foot=${html`
@@ -348,7 +348,7 @@ function DayView({ initial }) {
       </div>
     </div>
     <div class="day-layout">
-      <${Card} title="时间线" sub="0–24 小时 · 点击空白处在该小时新建">
+      <${Card} title="时间线">
         <div class="tl-scroll" ref=${tlRef}>
         <${Timeline} date=${date} blocks=${blocks} onEdit=${(b) => { setEditing(b); setModal(true); }} onCreate=${(t, k) => { setEditing(null); setStart(t); setNewKind(k || ''); setModal(true); }} />
         </div>
@@ -394,7 +394,7 @@ function GoalModal({ open, goal, onClose, month }) {
         <${Field} label=${`手动进度 ${f.progress}%`} hint="有关键结果时按勾选自动计算"><input type="range" min="0" max="100" step="5" value=${f.progress} onInput=${(e) => set('progress', +e.target.value)} /><//>
       </div>
       <${Field} label="为什么重要"><textarea rows="2" value=${f.why} onInput=${(e) => set('why', e.target.value)}></textarea><//>
-      <${Field} label="关键结果" hint="具体、能判断完成的那种。保存后在卡片上也能直接勾选、改字、拖动排序。">
+      <${Field} label="关键结果">
         <div class="steps-f">
           ${f.krs.map((k, i) => html`<div class=${'sf-row ' + (k.done ? 'done' : '')} key=${k.id}>
             <input type="checkbox" checked=${!!k.done} onChange=${() => set('krs', f.krs.map((x, j) => (j === i ? { ...x, done: !x.done } : x)))} />
@@ -464,11 +464,11 @@ function MonthGoals({ openId }) {
       </div>
       <div class="acts">
         <span class="small muted">平均进度 ${avg}%</span>
-        ${goals.length === 0 && s.goals[shiftMonth(month, -1)]?.length > 0 && html`<${Btn} small kind="ghost" icon="refresh" onClick=${() => update((d) => { d.goals[month] = d.goals[shiftMonth(month, -1)].filter((g) => goalPct(g) < 100).map((g) => ({ ...g, id: uid(), krs: g.krs.map((k) => ({ ...k, id: uid(), done: false })), progress: 0 })); })}>延续上月未完成<//>`}
+        ${goals.length === 0 && s.goals[shiftMonth(month, -1)]?.length > 0 && html`<${Btn} small kind="ghost" icon="refresh" onClick=${() => update((d) => { d.goals[month] = d.goals[shiftMonth(month, -1)].filter((g) => goalPct(g) < 100).map((g) => ({ ...g, id: uid(), krs: g.krs.map((k) => ({ ...k, id: uid(), done: false })), progress: 0 })); })}>延续上月<//>`}
         <${Btn} kind="primary" icon="plus" onClick=${() => { setEditing(null); setModal(true); }}>新目标<//>
       </div>
     </div>
-    ${goals.length === 0 ? html`<${Card}><${Empty} icon="target" text="这个月还没有目标。定三个就好，少即是多。" /><//>` : html`<div class="goals">${goals.map((g) => {
+    ${goals.length === 0 ? html`<${Card}><${Empty} icon="target" text="这个月还没有目标。" /><//>` : html`<div class="goals">${goals.map((g) => {
       const pct = goalPct(g);
       return html`<${Card} class=${'goal ' + (pct >= 100 ? 'done-all' : '')} key=${g.id} ...${dragProps('goal', { id: g.id })} ...${dropProps('goal', (d, { after }) => { if (d.id === g.id) return; update((dd) => { const list = dd.goals[month]; const from = list.findIndex((x) => x.id === d.id); const [mv] = list.splice(from, 1); let to = list.findIndex((x) => x.id === g.id); if (after) to++; list.splice(to, 0, mv); }); }, { position: true })} onContextMenu=${(e) => ctxMenu(e, [{ label: '编辑', icon: 'edit', onClick: () => { setEditing(g); setModal(true); } }, { label: '复制到下个月', icon: 'calendar', onClick: () => update((d) => { const nm = shiftMonth(month, 1); d.goals[nm] = d.goals[nm] || []; d.goals[nm].push({ ...g, id: uid(), progress: 0, krs: g.krs.map((k) => ({ ...k, id: uid(), done: false })) }); }) }, { label: '全部关键结果标为完成', icon: 'check', disabled: !g.krs.length, onClick: () => update((d) => { d.goals[month].find((x) => x.id === g.id).krs.forEach((k) => { k.done = true; }); }) }, 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => { update((d) => { d.goals[month] = d.goals[month].filter((x) => x.id !== g.id); }); toast(`已删除「${g.title}」`, { label: '撤销', onClick: () => update((d) => { d.goals[month] = [...(d.goals[month] || []), g]; }) }); } }], g.title)}>
         <div class="gh" onContextMenu=${(e) => ctxMenu(e, [{ label: '让汤圆拆成本周待办', icon: 'sparkle', hint: '每一步一件待办', onClick: () => window.dispatchEvent(new CustomEvent('seal:breakdown', { detail: { src: { kind: 'goal', mk: month, id: g.id } } })) }, { label: '编辑', icon: 'edit', onClick: () => { setEditing(g); setModal(true); } }], g.title)}><div class="flex1"><${GoalTitle} g=${g} month=${month} />${g.area && html`<${Tag}>${g.area}<//>`}</div><span class="pct">${pct}%</span><${IconBtn} icon="edit" title="编辑" size=${13} onClick=${() => { setEditing(g); setModal(true); }} /></div>

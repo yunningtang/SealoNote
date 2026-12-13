@@ -188,7 +188,7 @@ export default function Reading({ route }) {
         <b class="bk-hero-t" onClick=${() => setOpen(b.id)}>${b.title}</b>
         <span class="bk-hero-a">${b.author || typeName(s, b.type)}${b.started ? ` · ${b.started.slice(5).replace('-', '/')} 开始` : ''}</span>
         <div class="bk-hero-p" onClick=${(e) => e.stopPropagation()}><${ProgressCtl} b=${b} /></div>
-        <span class="bk-hero-pace">${pc && pc.read > 0 ? `最近每天约 ${pc.perDay.toFixed(pc.perDay < 10 ? 1 : 0)} ${unit(b)}${pc.eta ? ` · 预计 ${pc.eta.slice(5).replace('-', '/')} 读完` : ''}` : b.note ? `${b.note.slice(0, 40)}${b.note.length > 40 ? '…' : ''}` : '读一点就记一下进度，这里会算读速'}</span>
+        <span class="bk-hero-pace">${pc && pc.read > 0 ? `最近每天约 ${pc.perDay.toFixed(pc.perDay < 10 ? 1 : 0)} ${unit(b)}${pc.eta ? ` · 预计 ${pc.eta.slice(5).replace('-', '/')} 读完` : ''}` : b.note ? `${b.note.slice(0, 40)}${b.note.length > 40 ? '…' : ''}` : '还没有进度记录'}</span>
         <div class="bk-hero-act">
           ${(b.total > 0 ? [5, 10, 20] : [5, 10]).map((n) => html`<button type="button" class="bk-chip" onClick=${() => bump(b, n)}>+${n}${unit(b)}</button>`)}
           <span class="flex1"></span>
@@ -210,7 +210,7 @@ export default function Reading({ route }) {
       <label class="rd2-search"><${Icon} name="search" size=${14} /><input type="search" value=${q} placeholder="搜书名、作者、笔记…" onInput=${(e) => setQ(e.target.value)} /></label>
     </div>
     <div class="filters">${[{ v: 'all', n: '所有类型' }, ...typesOf(s).map(([v, n]) => ({ v, n }))].map((t) => html`<${Tag} class=${'click ' + (type === t.v ? 'on' : '')} plain title="右键可重命名 / 删除 / 新建类型" onClick=${() => setType(t.v)} onContextMenu=${(e) => typeMenu(e, s, t.v === 'all' ? '' : t.v)}>${t.n}<//>`)}</div>
-    ${books.length === 0 ? html`<div class="rd2-empty"><${Icon} name="book" size=${28} /><b>${s.books.length ? '没有匹配的书' : '书架还是空的'}</b><p>${s.books.length ? '换个筛选或搜索词试试。' : '在上面输入「书名 - 作者」回车，就放上书架了，封面会自动找。'}</p></div>`
+    ${books.length === 0 ? html`<div class="rd2-empty"><${Icon} name="book" size=${28} /><b>${s.books.length ? '没有匹配的书' : '书架还是空的'}</b>${!s.books.length && html`<p>在上面输入「书名 - 作者」，回车添加。</p>`}</div>`
       : html`
       ${reading && html`<section class="rd2-sec"><div class="rd2-sh">在读<span>${reading[1].length}</span></div><div class="bk-heros">${reading[1].map(hero)}</div></section>`}
       ${shelves.map(([name, list]) => html`<section class="rd2-sec" key=${name}><div class="rd2-sh">${name}<span>${list.length}</span></div><div class="bk-shelf">${list.map(tile)}</div></section>`)}`}
@@ -225,7 +225,7 @@ export default function Reading({ route }) {
           ${(() => { const pc = paceOf(sel); const unit = sel.total > 0 ? '页' : '%'; const days = 14; const log = sel.log || []; const bars = Array.from({ length: days }, (_, i) => { const d = addDays(todayStr(), i - days + 1); const cur = log.filter((x) => x.d <= d).pop(); const prev = log.filter((x) => x.d < d).pop(); return { d, n: cur && cur.d === d ? Math.max(0, cur.p - (prev ? prev.p : 0)) : 0 }; }); const mx = Math.max(1, ...bars.map((x) => x.n));
             return html`<div class="pace">
               ${log.length >= 3 && html`<div class="pace-bars" title="最近 14 天每天读了多少">${bars.map((x) => html`<i key=${x.d} style=${`height:${Math.max(x.n ? 3 : 1, (x.n / mx) * 22)}px`} title=${`${x.d.slice(5)} · ${x.n} ${unit}`}></i>`)}</div>`}
-              <div class="small muted">${pc && pc.read > 0 ? html`最近 ${pc.days} 天读了 <b>${pc.read}</b> ${unit} · 每天约 ${pc.perDay.toFixed(pc.perDay < 10 ? 1 : 0)} ${unit}${pc.eta ? html` · 照这个速度 <b>${pc.eta.slice(5).replace('-', '/')}</b> 读完` : pc.left <= 0 ? ' · 读完了' : ''}` : sel.status === 'reading' && log.length < 2 ? '多记几天进度，这里会显示读速和预计读完日' : ''}</div>
+              <div class="small muted">${pc && pc.read > 0 ? html`最近 ${pc.days} 天读了 <b>${pc.read}</b> ${unit} · 每天约 ${pc.perDay.toFixed(pc.perDay < 10 ? 1 : 0)} ${unit}${pc.eta ? html` · 照这个速度 <b>${pc.eta.slice(5).replace('-', '/')}</b> 读完` : pc.left <= 0 ? ' · 读完了' : ''}` : sel.status === 'reading' && log.length < 2 ? '' : ''}</div>
               ${pct(sel) >= 100 && sel.status !== 'done' && html`<${Btn} small kind="primary" onClick=${() => setStatusOf(sel, 'done')}>标记读完<//>`}
             </div>`; })()}
           <${Field} label="笔记" style="margin-top:14px"><textarea rows="8" value=${sel.note} placeholder="摘录、想法、读后感…" onInput=${(e) => upsert('books', { id: sel.id, note: e.target.value })}></textarea><//>

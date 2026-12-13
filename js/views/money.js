@@ -91,7 +91,7 @@ function Overview({ s, c, onEdit }) {
         ${upcoming.length ? html`<div class="mo-list">${upcoming.map(({ sub, due }) => html`<div class=${'mo-row ' + (M.daysBetween(todayStr(), due) <= c.remindDays ? 'hot' : '')} key=${sub.id} onClick=${() => onEdit({ kind: 'sub', item: sub })}><b>${sub.name}</b><span class="muted">${dd(due)} · ${due.slice(5).replace('-', '/')}${sub.card ? ' · ' + sub.card : ''}</span><span class="mo-amt">${M.fmt(sub.amount, sub.cur || c.base)}</span></div>`)}</div>` : html`<p class="muted small">两周内没有要扣费的订阅。</p>`}
       <//>
       <${Card} title="最近记账" action=${html`<a class="ibtn" href="#/money/txns" title="全部"><${Icon} name="right" size=${14} /></a>`}>
-        ${recent.length ? html`<div class="mo-list">${recent.map((t) => html`<${TxnRow} key=${t.id} t=${t} c=${c} onEdit=${onEdit} compact />`)}</div>` : html`<p class="muted small">还没有记录。上面输入一句话就能记，比如「昨天星巴克 6.5 刀」。</p>`}
+        ${recent.length ? html`<div class="mo-list">${recent.map((t) => html`<${TxnRow} key=${t.id} t=${t} c=${c} onEdit=${onEdit} compact />`)}</div>` : html`<p class="muted small">还没有记录。</p>`}
       <//>
     </div>
   </div>`;
@@ -131,7 +131,7 @@ function Txns({ s, c, onEdit }) {
       <//>
       <div class="mo-side">
         <${Card} title="分类">${cats.length ? html`<div class="mo-cats">${cats.map(([n, v]) => html`<div class="mo-catrow" key=${n}><span>${n}</span><i style=${`--w:${(v / max) * 100}%`}></i><b>${M.fmt(v, c.base, { int: v >= 100 })}</b></div>`)}</div>` : html`<p class="muted small">没有支出。</p>`}<//>
-        <${Card} title="项目" sub="记账时填「项目」就会归到这里">${projects.length ? html`<div class="mo-list">${projects.map((x) => html`<div class=${'mo-row ' + (proj === x.p ? 'on' : '')} key=${x.p} onClick=${() => setProj(proj === x.p ? '' : x.p)}><b>${x.p}</b><span class="muted">${x.n} 笔${x.from ? ` · ${x.from.slice(2).replace(/-/g, '/')}–${x.to.slice(5).replace('-', '/')}` : ''}</span><span class="mo-amt">${M.fmt(x.total, c.base, { int: x.total >= 1000 })}</span></div>`)}</div>` : html`<p class="muted small">比如「大学·2026秋」：学费、教材、房租都记到这个项目里，就能单独看总花费。</p>`}<//>
+        <${Card} title="项目" sub="记账时填「项目」就会归到这里">${projects.length ? html`<div class="mo-list">${projects.map((x) => html`<div class=${'mo-row ' + (proj === x.p ? 'on' : '')} key=${x.p} onClick=${() => setProj(proj === x.p ? '' : x.p)}><b>${x.p}</b><span class="muted">${x.n} 笔${x.from ? ` · ${x.from.slice(2).replace(/-/g, '/')}–${x.to.slice(5).replace('-', '/')}` : ''}</span><span class="mo-amt">${M.fmt(x.total, c.base, { int: x.total >= 1000 })}</span></div>`)}</div>` : html`<p class="muted small">还没有项目。</p>`}<//>
       </div>
     </div>
   </div>`;
@@ -173,13 +173,13 @@ function Subs({ s, c, onEdit, onScan }) {
       <div class="card mo-stat"><span class="mo-sl">考虑取消</span><b class="mo-sv">${idle.length}</b><span class="mo-ss">${idle.length ? `都取消每月省 ${M.fmt(idle.reduce((n, { x }) => n + M.conv(M.monthlyOf(x), x.cur || c.base, c.base, c.rates), 0), c.base)}` : `超过 ${c.idleDays} 天没用会标出来`}</span></div>
       <div class="card mo-stat"><span class="mo-sl">今年取消已省</span><b class="mo-sv pos">${M.fmt(saved.sofar, c.base)}</b><span class="mo-ss">到年底共 ${M.fmt(saved.year, c.base, { int: true })}</span></div>
     </div>
-    <${Card} title="订阅" sub=${`${act.length} 个在扣费 · 扣费前 ${c.remindDays} 天提醒`} action=${html`<button class="btn ghost sm" onClick=${onScan}><${Icon} name="sparkle" size=${13} />从邮件收据补全</button>`}>
+    <${Card} title="订阅" sub=${`${act.length} 个在扣费 · 扣费前 ${c.remindDays} 天提醒`} action=${html`<button class="btn ghost sm" onClick=${onScan}><${Icon} name="sparkle" size=${13} />邮件补全</button>`}>
       ${act.length ? html`<div class="mo-list">${act.map(({ x, due }) => { const n = due ? M.daysBetween(todayStr(), due) : null; const isIdle = M.isIdle(x, c); return html`<div class=${'mo-row sub ' + (n != null && n <= c.remindDays ? 'hot' : '')} key=${x.id} onClick=${() => onEdit({ kind: 'sub', item: x })} onContextMenu=${(e) => menu(e, x)}>
           <b>${x.name}${isIdle && html` <span class="mo-badge warn">考虑取消</span>`}</b>
           <span class="muted">${due ? `${dd(due)}扣费 · ${due.slice(5).replace('-', '/')}` : '没填扣费日'}${x.card ? ' · ' + x.card : ''}${x.lastUsed ? ` · 上次用 ${relDay(x.lastUsed)}` : ''}</span>
           <span class="mo-amt">${M.fmt(x.amount, x.cur || c.base)}<small class="muted"> / ${cycName(x.cycle).replace('每', '')}</small></span>
           <span class="mo-acts" onClick=${(e) => e.stopPropagation()}><button class="btn ghost sm" title="更新「最后使用」为今天" onClick=${() => { upsert('subs', { id: x.id, lastUsed: todayStr(), consider: false }); toast('记下了：今天用过'); }}>用过</button><${IconBtn} icon="dots" title="更多" size=${13} onClick=${(e) => menu(e, x)} /></span>
-        </div>`; })}</div>` : html`<${Empty} icon="repeat" text="还没有订阅。点右上「加订阅」，或者「从邮件收据补全」。" />`}
+        </div>`; })}</div>` : html`<${Empty} icon="repeat" text="还没有订阅。" />`}
       ${off.length > 0 && html`<button class="btn ghost sm mo-more" onClick=${() => setShowOff(!showOff)}><${Icon} name=${showOff ? 'down' : 'right'} size=${12} />已取消 ${off.length}</button>`}
       ${showOff && html`<div class="mo-list off">${off.map((x) => html`<div class="mo-row sub" key=${x.id} onContextMenu=${(e) => menu(e, x)} onClick=${() => onEdit({ kind: 'sub', item: x })}><b>${x.name}</b><span class="muted">${x.cancelledAt ? x.cancelledAt + ' 取消' : '已取消'}</span><span class="mo-amt muted">${M.fmt(x.amount, x.cur || c.base)} / ${cycName(x.cycle).replace('每', '')}</span></div>`)}</div>`}
     <//>
@@ -235,7 +235,7 @@ function Assets({ s, c, onEdit }) {
           <small class="muted">${M.fmt(a.price, cur)} · ${a.bought ? a.bought.replace(/-/g, '/') : ''} · ${a.status === 'use' ? '已用' : '用了'} ${days} 天${a.status === 'sold' ? ` · 回血 ${M.fmt(a.soldPrice || 0, cur)}` : ''}</small>
         </div>
         <${IconBtn} icon="dots" class="ibtn as-more" title="更多" size=${13} onClick=${(e) => { e.stopPropagation(); menu(e, a); }} />
-      </div>`; })}</div>` : html`<${Card}><${Empty} icon="box" text=${f === 'use' ? '还没有在用的资产。买了电脑、相机、耳机这些，记下来就能看到每天花多少。' : '这里还没有东西。'} /><//>`}
+      </div>`; })}</div>` : html`<${Card}><${Empty} icon="box" text=${f === 'use' ? '还没有在用的资产。' : '这里还没有东西。'} /><//>`}
   </div>`;
 }
 async function pickImage() {
@@ -273,7 +273,7 @@ function Cheque({ s, c, onEdit }) {
   const [sel, setSel] = useState(() => (M.activeCheque(s) || {}).id || '');
   const ch = all.find((x) => x.id === sel) || M.activeCheque(s);
   const [month, setMonth] = useState(null);
-  if (!ch) return html`<${Card}><div class="cq-empty"><div class="cq-paper ghost"><b>宇宙银行</b><span>PAY TO THE ORDER OF ____</span><span>一年后的自己</span></div><p>开一张给自己的年度支票：写下目标金额和一句愿望，收入会自动记到每个月里，看着它一点点兑现。</p><${Btn} kind="primary" icon="plus" onClick=${() => onEdit({ kind: 'cheque', item: null })}>开第一张支票<//></div><//>`;
+  if (!ch) return html`<${Card}><div class="cq-empty"><div class="cq-paper ghost"><b>宇宙银行</b><span>PAY TO THE ORDER OF ____</span><span>一年后的自己</span></div><p>写下目标金额和一句愿望，收入会自动记到每个月里。</p><${Btn} kind="primary" icon="plus" onClick=${() => onEdit({ kind: 'cheque', item: null })}>开第一张支票<//></div><//>`;
   const cur = ch.cur || c.base; const inc = M.chequeIncome(s, ch); const months = M.chequeMonths(ch);
   const pct = (inc.total / (+ch.target || 1)) * 100; const plan = ch.plan || {};
   const name = s.profile && s.profile.name || '我';
@@ -287,7 +287,7 @@ function Cheque({ s, c, onEdit }) {
       <div class="cq-prog"><${Progress} value=${pct} /><span>已到账 <b>${M.fmt(inc.total, cur, { int: true })}</b> · ${Math.round(pct)}%${ch.cash && ch.cash >= todayStr() ? ` · 还有 ${M.daysBetween(todayStr(), ch.cash)} 天` : ''}</span></div>
     </div>
     <div class="mo-two wide-left">
-      <${Card} title="每个月" sub="按权重拆出的月目标；收入记账后自动算进来">
+      <${Card} title="每个月" sub="按权重拆出的月目标">
         <div class="cq-months">${months.map((k) => { const t = M.monthTarget(ch, k); const got = inc.byMonth[k] || 0; const stt = M.monthStatus(got, t, k); const [lab, cls] = MONTH_STATUS[stt]; return html`<button type="button" key=${k} class=${'cq-m ' + cls} onClick=${() => setMonth(k)}>
             <span class="cq-mn">${+k.slice(5, 7)} 月</span><span class="cq-mv">${M.fmt(got, cur, { int: true })}</span><small>/ ${M.fmt(t, cur, { int: true })}</small>
             <i style=${`--w:${Math.min(100, t > 0 ? (got / t) * 100 : 0)}%`}></i>${lab && html`<em>${lab}</em>`}
@@ -299,7 +299,7 @@ function Cheque({ s, c, onEdit }) {
       <//>
     </div>
     ${month && html`<${Modal} open=${true} onClose=${() => setMonth(null)} title=${`${ymLabel(month)} 到账明细`}>
-      ${(() => { const l = inc.list.filter((t) => t.date.slice(0, 7) === month).sort((a, b) => a.date.localeCompare(b.date)); const t = M.monthTarget(ch, month); const got = inc.byMonth[month] || 0; return html`<p class="muted small" style="margin-bottom:8px">目标 ${M.fmt(t, cur)} · 到账 ${M.fmt(got, cur)}${t > 0 ? ` · ${Math.round((got / t) * 100)}%` : ''}</p>${l.length ? html`<div class="mo-list">${l.map((x) => html`<${TxnRow} key=${x.id} t=${x} c=${c} onEdit=${() => {}} />`)}</div>` : html`<p class="muted">这个月还没有收入记录。记一笔收入（选来源）就会算进来。</p>`}`; })()}
+      ${(() => { const l = inc.list.filter((t) => t.date.slice(0, 7) === month).sort((a, b) => a.date.localeCompare(b.date)); const t = M.monthTarget(ch, month); const got = inc.byMonth[month] || 0; return html`<p class="muted small" style="margin-bottom:8px">目标 ${M.fmt(t, cur)} · 到账 ${M.fmt(got, cur)}${t > 0 ? ` · ${Math.round((got / t) * 100)}%` : ''}</p>${l.length ? html`<div class="mo-list">${l.map((x) => html`<${TxnRow} key=${x.id} t=${x} c=${c} onEdit=${() => {}} />`)}</div>` : html`<p class="muted">这个月还没有收入记录。</p>`}`; })()}
     <//>`}
   </div>`;
 }

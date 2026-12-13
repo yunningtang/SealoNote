@@ -910,7 +910,7 @@ export function Seal({ ghost = false, standalone = false } = {}) {
             </div>`; })}
             <div class="ac-f">
               ${saved ? html`<span class="ac-ok"><${Icon} name="check" size=${13} /> 已保存 ${m.saved} 项</span><span class="flex1"></span>${m.open && html`<button class="btn sm ghost" onClick=${() => go(m.open)}>打开</button>`}${undoRef.current[m.id] && html`<button class="btn sm ghost" onClick=${() => unsave(m)}>撤销</button>`}`
-                : html`<span class=${'ac-hint ' + (needCheck ? 'warn' : '')}>${needCheck ? (m.items.some((it) => it.on && (it.inferred || []).includes('end')) ? '结束时间是按一小时估的（橙色点线），不对就改' : '橙色点线是建议值，请看一眼') : on ? '确认后写进对应模块' : '至少勾选一项'}</span><span class="flex1"></span><button class="btn primary sm ac-save" disabled=${!on} onClick=${() => save(m)}>保存 ${on} 项</button>`}
+                : html`<span class=${'ac-hint ' + (needCheck ? 'warn' : '')}>${needCheck ? (m.items.some((it) => it.on && (it.inferred || []).includes('end')) ? '结束时间是按一小时估的（橙色点线），不对就改' : '橙色点线是建议值，请看一眼') : on ? '' : '至少勾选一项'}</span><span class="flex1"></span><button class="btn primary sm ac-save" disabled=${!on} onClick=${() => save(m)}>保存 ${on} 项</button>`}
             </div>
           </div>`; })()}
           ${m.steps && m.steps.length > 0 && (() => {

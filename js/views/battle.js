@@ -43,13 +43,13 @@ export function BattleCard({ t, label = '正在做', onEdit, onPick = null, big 
       <span class="bwn-gk">本次目标</span>
       ${editing ? html`<input class="bwn-gi" type="text" value=${v} placeholder="这一轮做到什么就算完成？" ref=${(el) => { if (el && !el.dataset.f) { el.dataset.f = 1; el.focus(); } }} onInput=${(e) => setV(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') saveGoal(); if (e.key === 'Escape') { setV(t.goal || ''); setEditing(false); } }} onBlur=${saveGoal} />`
         : t.goal ? html`<span class="bwn-gt" title="点一下改" onClick=${() => setEditing(true)}>${t.goal}</span>`
-        : html`<button type="button" class="bwn-gadd" onClick=${() => setEditing(true)}>写一句：这一轮做到什么就算完成？</button>`}
+        : html`<button type="button" class="bwn-gadd" onClick=${() => setEditing(true)}>写下完成标准</button>`}
     </div>
     ${sp.total > 0 ? html`<div class="bwn-ck"><span>完成条件</span><b>${sp.done}/${sp.total}</b><i class="bwn-bar"><i style=${`width:${Math.round((sp.done / sp.total) * 100)}%`}></i></i></div><${StepList} t=${t} key=${t.id} hideCat=${brainOf(t)} />`
-      : html`<div class="bwn-empty"><span>还没有完成条件。拆成几个能勾的小步，会好开始很多。</span><button type="button" class="bw-text strong" onClick=${breakdown}><${Icon} name="sparkle" size=${12} />让汤圆拆一下</button></div>`}
+      : html`<div class="bwn-empty"><span>还没有完成条件。</span><button type="button" class="bw-text strong" onClick=${breakdown}><${Icon} name="sparkle" size=${12} />让汤圆拆一下</button></div>`}
     <div class="bwn-f">
       ${allDone ? html`<span class="bwn-won"><${Icon} name="sparkle" size=${14} />${t.goal ? '本次目标达成' : '条件都完成了'}</span><span class="flex1"></span><button type="button" class="bw-text" onClick=${nextGoal}>定下一个目标</button><button type="button" class="bw-cta" onClick=${finish}><${Icon} name="check" size=${12} />完成这件事</button>`
-        : busy ? html`<span class="bwn-busy"><${Icon} name="clock" size=${12} />计时中，专心做这一步</span>`
+        : busy ? html`<span class="bwn-busy"><${Icon} name="clock" size=${12} />计时中</span>`
         : ns ? html`${onPick && html`<button type="button" class="bw-text" onClick=${onPick}>做这件</button>`}<button type="button" class="bw-cta" onClick=${startStep}><${Icon} name="play" size=${11} />开始：${ns.title} · ${clampMin(ns.minutes)} 分</button>`
         : html`${onPick && html`<button type="button" class="bw-text" onClick=${onPick}>做这件</button>`}<button type="button" class="bw-text" onClick=${finish}>做完了</button><button type="button" class="bw-cta" onClick=${() => { pomo.start({ label: t.title, todoId: t.id, workLen: t.focusLen || 25 }); toast(`开始：${t.title}`); }}><${Icon} name="play" size=${11} />直接开始</button>`}
     </div>

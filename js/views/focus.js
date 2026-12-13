@@ -78,7 +78,7 @@ export default function Focus({ route }) {
       <div class="fp-battle">
         ${doing ? html`<${BattleCard} t=${doing} key=${doing.id} label="正在做" big onEdit=${setEditing} onSwitch=${switchMenu} busy=${st.phase !== 'idle'} />`
           : html`<div class="fb-empty"><b>先选一件事来做</b>
-            <div class="fb-pick">${picksAll.slice(0, 5).map((t) => html`<button type="button" key=${t.id} onClick=${() => setDoing(t.id)}><i class=${'fq-p p' + (t.priority ?? 2)}></i>${isMain(s, t) && html`<i class="q-tag">主线</i>`}${t.title}</button>`)}${todos.length === 0 && html`<a href="#/todos">去待办里加一件</a>`}</div></div>`}
+            <div class="fb-pick">${picksAll.slice(0, 5).map((t) => html`<button type="button" key=${t.id} onClick=${() => setDoing(t.id)}><i class=${'fq-p p' + (t.priority ?? 2)}></i>${isMain(s, t) && html`<i class="q-tag">主线</i>`}${t.title}</button>`)}${todos.length === 0 && html`<a href="#/todos">去加待办</a>`}</div></div>`}
         ${!quiet && rest.length > 0 && html`<div class="fb-others">
           <button type="button" class="fq-fold" onClick=${() => setOthers(!others)}><${Icon} name=${others ? 'down' : 'right'} size=${12} /> 其他的事 ${rest.length} 件</button>
           <${Collapse} open=${others}>${(() => { const main = rest.filter((t) => isMain(s, t)), side = rest.filter((t) => !isMain(s, t)); const row = (t) => html`<div key=${t.id} class="fq-row" onContextMenu=${(e) => rowMenu(e, t)}>
@@ -93,7 +93,7 @@ export default function Focus({ route }) {
     </div>
     <${TodoModal} open=${!!editing} todo=${editing} onClose=${() => setEditing(null)} />
     ${!quiet && html`<div class="fp-today">
-      <div class="fq-h"><b>今天</b><small>${sessions.length ? `${sessions.length} 段 · ${Math.floor(mins / 60) ? Math.floor(mins / 60) + ' 小时 ' : ''}${mins % 60} 分钟` : '还没有专注记录，开始第一轮吧'}</small>${s.settings.focusGoal ? html`<${GoalRow} mins=${mins} goal=${s.settings.focusGoal} />` : html`<button type="button" class="fq-goal" onClick=${async () => { const v = await askPrompt('每天想专注多久？按小时填，比如 2；留空就不设目标', '', { title: '今日目标（可选）' }); const h = parseFloat(v); if (h > 0 && h <= 16) update((d) => { d.settings.focusGoal = Math.round(h * 60); }); }}>设个目标（可选）</button>`}</div>
+      <div class="fq-h"><b>今天</b><small>${sessions.length ? `${sessions.length} 段 · ${Math.floor(mins / 60) ? Math.floor(mins / 60) + ' 小时 ' : ''}${mins % 60} 分钟` : '还没有专注记录'}</small>${s.settings.focusGoal ? html`<${GoalRow} mins=${mins} goal=${s.settings.focusGoal} />` : html`<button type="button" class="fq-goal" onClick=${async () => { const v = await askPrompt('每天想专注多久？按小时填，比如 2；留空就不设目标', '', { title: '今日目标（可选）' }); const h = parseFloat(v); if (h > 0 && h <= 16) update((d) => { d.settings.focusGoal = Math.round(h * 60); }); }}>设个目标（可选）</button>`}</div>
       ${sessions.length > 0 && html`<div class="day-strip">
           ${[6, 9, 12, 15, 18, 21, 24].map((h) => html`<span class="ds-h" key=${h} style=${`left:${posOf(String(h).padStart(2, '0') + ':00')}%`}>${h}</span>`)}
           ${sessions.map((b) => html`<i key=${b.id} class="ds-b" style=${`left:${posOf(b.start)}%;width:${Math.max(1.2, posOf(b.end) - posOf(b.start))}%`} title=${`${b.title} ${b.start}–${b.end}`}></i>`)}
@@ -264,7 +264,7 @@ export function PomoCard({ full = false, initialTodo = '' }) {
         ${full && pst.phase !== 'idle' && html`<div class="tt-now">${pst.phase === 'break' ? '休息' : (pst.label || '专注')}${pst.phase === 'work' && pst.goal && html`<small>这轮：${pst.goal}</small>`}</div>`}
         <div class="tt-time">${pomo.fmt(rem)}</div>
         <div class="tt-sub">${sub}</div>
-        ${!full && rv && html`<a class="tt-cp-link" href="#/focus">记一下这轮做到哪了 →</a>`}
+        ${!full && rv && html`<a class="tt-cp-link" href="#/focus">记下这一轮 →</a>`}
         ${pst.phase === 'idle' ? html`
           ${prep}
           <div class="tt-chips">${presets.map(([w, b]) => html`<button key=${w} type="button" class=${'tt-chip ' + (pst.workLen === w && !customLen ? 'on' : '')} title=${`${w} 分钟 · 到 ${endAt(w)}`} onClick=${() => { setCustomLen(false); pomo.setLens(w, b); }}>${w} 分</button>`)}${full && (customLen ? html`<input class="tt-chip tt-chip-in" type="number" min="1" max="180" value=${pst.workLen} autofocus onBlur=${() => setCustomLen(false)} onInput=${(e) => { const w = Math.max(1, Math.min(180, +e.target.value || 25)); pomo.setLens(w, Math.max(2, Math.round(w / 5))); }} />` : html`<button type="button" class=${'tt-chip ' + (custom ? 'on' : '')} title="输入任意分钟数" onClick=${() => setCustomLen(true)}>${custom ? `${pst.workLen} 分` : '自定义'}</button>`)}</div>

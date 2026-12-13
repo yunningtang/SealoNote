@@ -119,7 +119,6 @@ export function CountdownWidget() {
     <div class="cd-empty">
       <span class="ph-ic"><${Icon} name="clock" size=${20} /></span>
       <b>倒计时 / 正计时</b>
-      <small>数到 deadline 还剩几天，或者某件事过了多久</small>
       <div class="ph-row"><button class="btn sm" onClick=${() => addCountdown('down')}>倒计时</button><button class="btn sm ghost" onClick=${() => addCountdown('up')}>正计时</button></div>
     </div>
   <//>`;
@@ -159,7 +158,7 @@ export function CountdownPage() {
       <button type="button" class="btn sm" onClick=${() => addCountdown('down', cur)}><${Icon} name="clock" size=${13} />倒计时</button>
       <button type="button" class="btn sm" onClick=${() => addCountdown('up', cur)}><${Icon} name="sparkle" size=${13} />正计时</button>
     </div>
-    ${shown.length === 0 ? html`<div class="cd-card empty cd-page-empty"><div class="cd-empty"><span class="ph-ic"><${Icon} name="clock" size=${20} /></span><b>${cur ? `「${cur}」里还没有` : '还没有倒计时'}</b><small>倒数到 deadline，或者正着数在一起多久了；右键可以换背景、分类</small><div class="ph-row"><button class="btn sm" onClick=${() => addCountdown('down', cur)}>倒计时</button><button class="btn sm ghost" onClick=${() => addCountdown('up', cur)}>正计时</button></div></div></div>`
+    ${shown.length === 0 ? html`<div class="cd-card empty cd-page-empty"><div class="cd-empty"><span class="ph-ic"><${Icon} name="clock" size=${20} /></span><b>${cur ? `「${cur}」里还没有` : '还没有倒计时'}</b><div class="ph-row"><button class="btn sm" onClick=${() => addCountdown('down', cur)}>倒计时</button><button class="btn sm ghost" onClick=${() => addCountdown('up', cur)}>正计时</button></div></div></div>`
       : html`${sec('倒数', downs)}${sec('正计时', ups)}${sec('已经过去的', past)}`}
   </div>`;
 }

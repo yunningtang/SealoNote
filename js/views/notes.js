@@ -519,7 +519,7 @@ function Page({ note, notes, notebooks = [], onCreateChild }) {
       <div class="links-sec">
         ${outgoing.length > 0 && html`<div class="sec-h">链接到 <span class="muted">${outgoing.length}</span></div><div class="row wrap" style="gap:6px">${outgoing.map(({ t, n }) => html`<a class=${'tag click ' + (n ? '' : 'ghost')} href=${'#/notes/t:' + encodeURIComponent(t)}>${n ? '' : '＋ '}${t}</a>`)}</div>`}
         <div class="sec-h" style="margin-top:14px">反向链接 <span class="muted">${backlinks.length}</span></div>
-        ${backlinks.length === 0 ? html`<p class="small muted">还没有其他页面链接到这里。在别的页面里写 <code>[[${title}]]</code> 就会出现在这。</p>` : backlinks.map((n) => html`<a class="bl" href=${'#/notes/' + n.id}><b>${noteTitle(n)}</b><p dangerouslySetInnerHTML=${{ __html: escapeHtml(snippet(n, '[[' + note.title)).replace(escapeHtml('[[' + note.title + ']]'), `<mark>${escapeHtml(note.title)}</mark>`) }}></p></a>`)}
+        ${backlinks.length === 0 ? html`<p class="small muted">还没有其他页面链接到这里。</p>` : backlinks.map((n) => html`<a class="bl" href=${'#/notes/' + n.id}><b>${noteTitle(n)}</b><p dangerouslySetInnerHTML=${{ __html: escapeHtml(snippet(n, '[[' + note.title)).replace(escapeHtml('[[' + note.title + ']]'), `<mark>${escapeHtml(note.title)}</mark>`) }}></p></a>`)}
         ${onCanvases.length > 0 && html`<div class="sec-h" style="margin-top:14px">出现在画布 <span class="muted">${onCanvases.length}</span></div><div class="row wrap" style="gap:6px">${onCanvases.map((c) => html`<a class="tag click" key=${c.id} href=${'#/notes/canvas/' + c.id}><${Icon} name="frame" size=${11} /> ${c.title || '未命名画布'}</a>`)}</div>`}
         ${mentions.length > 0 && html`<div class="sec-h" style="margin-top:14px">未链接的提及 <span class="muted">${mentions.length}</span></div>${mentions.map((n) => html`<div class="bl"><a href=${'#/notes/' + n.id}><b>${noteTitle(n)}</b></a><p>${snippet(n, note.title)}</p><button class="btn ghost sm" onClick=${() => linkifyMentions(n, note.title)}>转为链接</button></div>`)}`}
       </div>
@@ -553,7 +553,7 @@ function HistoryModal({ note, open, onClose }) {
   if (!open) return null;
   const cur = list && list[sel];
   return html`<${Modal} open=${open} onClose=${onClose} title="历史版本" wide=${true}>
-    ${!list ? html`<p class="muted small">读取中…</p>` : !list.length ? html`<div class="empty small">还没有快照。编辑停下来几秒后会自动存一份（只存在这台设备上）。</div>`
+    ${!list ? html`<p class="muted small">读取中…</p>` : !list.length ? html`<div class="empty small">还没有快照。</div>`
     : html`<div class="hist">
       <div class="hist-l">${list.map((h, i) => html`<button key=${h.at} class=${'hist-i ' + (i === sel ? 'on' : '')} onClick=${() => setSel(i)}><b>${fmtSnapTime(h.at)}</b><small>${(h.body || '').replace(/\s/g, '').length} 字${i === 0 ? ' · 最近' : ''}</small></button>`)}</div>
       <div class="hist-r">

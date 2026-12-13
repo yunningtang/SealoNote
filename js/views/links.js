@@ -97,7 +97,7 @@ export default function Links({ route }) {
       <label class="rd2-search"><${Icon} name="search" size=${14} /><input type="search" value=${q} placeholder="搜标题、网址、备注…" onInput=${(e) => setQ(e.target.value)} /></label>
     </div>
     ${tags.length > 0 && html`<div class="filters">${tags.map(([t, n]) => html`<${Tag} class=${'click ' + (tagF === t ? 'on' : '')} onClick=${() => setTagF(tagF === t ? '' : t)} ...${dropProps('link', (d) => { const l = s.links.find((x) => x.id === d.id); if (l && !l.tags.includes(t)) upsert('links', { id: l.id, tags: [...l.tags, t] }); })}>${t} <span class="muted">${n}</span><//>`)}</div>`}
-    ${links.length === 0 ? html`<div class="lk2-empty"><${Icon} name="link" size=${28} /><b>${s.links.length ? '没有匹配的收藏' : '还没有收藏'}</b><p>${s.links.length ? '换个筛选或搜索词试试。' : '把链接粘贴到上面的输入框，回车就收藏好了，也可以一键转成笔记。'}</p></div>`
+    ${links.length === 0 ? html`<div class="lk2-empty"><${Icon} name="link" size=${28} /><b>${s.links.length ? '没有匹配的收藏' : '还没有收藏'}</b>${!s.links.length && html`<p>把链接粘贴到上面，回车收藏。</p>`}</div>`
       : html`
       ${restGroups.map(([mon, list]) => html`<section class="rd2-sec" key=${mon}><div class="rd2-sh">${Number(mon.slice(0, 4))}年${Number(mon.slice(5))}月<span>${list.length}</span></div><div class="lk-grid">${list.map(card)}</div></section>`)}`}
     <${LinkModal} open=${modal} link=${editing} onClose=${() => setModal(false)} />

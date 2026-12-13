@@ -158,7 +158,7 @@ export default function TodayView({ route } = {}) {
           ${L.late.map((t) => html`<${Row} key=${t.id} t=${t} onEdit=${setTEdit} />`)}
         <//>`}
         <${Section} title="待办" n=${L.todo.length} open=${open.todo} onToggle=${() => tog('todo')}>
-          ${L.todo.length ? L.todo.map((t) => html`<${Row} key=${t.id} t=${t} day=${day} onEdit=${setTEdit} />`) : html`<p class="td-empty">${L.cal.length || L.done.length ? '都排好了 ✓' : '这天还没有待办，上面加一件吧'}</p>`}
+          ${L.todo.length ? L.todo.map((t) => html`<${Row} key=${t.id} t=${t} day=${day} onEdit=${setTEdit} />`) : html`<p class="td-empty">${L.cal.length || L.done.length ? '都排好了 ✓' : '这天还没有待办'}</p>`}
         <//>
         ${L.cal.length > 0 && html`<${Section} title="已在日历上" n=${L.cal.length} open=${open.cal} onToggle=${() => tog('cal')}>
           ${L.cal.map((t) => html`<${Row} key=${t.id} t=${t} onEdit=${setTEdit} time=${L.planned.get(t.id)} onUnplan=${() => unplan(t)} />`)}
