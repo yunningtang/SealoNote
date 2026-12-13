@@ -5678,3 +5678,69 @@ html.is-seal-win .seal-form,html.is-seal-win .seal-form:focus-within,html.is-sea
 .side:not(.mini) .nav div.sep{padding:10px 0}
 .side:not(.mini) .side-top{margin-bottom:10px}
 .side-ai~.side-user{margin-top:6px}
+/* 探索 · 规划旅行 */
+.trip .pinic[data-kind="plan"]{background:color-mix(in srgb,var(--green,#23947e) 14%,transparent);color:var(--green,#23947e)}
+.tp-new{display:flex;flex-direction:column;gap:14px}
+.tp-new textarea{width:100%;min-height:84px;resize:vertical;border-radius:14px;padding:12px 14px;line-height:1.6}
+.tp-rows{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px}
+.tp-row{display:flex;align-items:center;gap:14px;padding:10px 14px;min-height:52px;box-sizing:border-box}
+.tp-row+.tp-row{border-top:1px solid var(--line)}
+.tp-row>b{flex:none;width:72px;font-size:.8125rem;font-weight:500}
+.tp-row>.pl-wrap,.tp-row>.tp-dates{flex:1;min-width:0}
+.tp-row.col{align-items:flex-start}.tp-row.col>b{padding-top:8px}
+.tp-dates{display:flex;align-items:center;gap:8px;color:var(--text-4)}.tp-dates>*:not(span){flex:1;min-width:0}
+.tp-who{flex:1;display:flex;flex-direction:column;gap:6px}
+.tp-step{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
+.tp-step b{display:block;font-size:.8125rem;font-weight:500}.tp-step small{display:block;font-size:.6875rem;color:var(--text-4)}
+.tp-step-c{display:flex;align-items:center;gap:10px}.tp-step-c span{min-width:18px;text-align:center;font-variant-numeric:tabular-nums;font-size:.875rem}
+.tp-step-c button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;color:var(--text-2)}
+.tp-step-c button:disabled{opacity:.35}@media(hover:hover){.tp-step-c button:not(:disabled):hover{background:var(--hover)}}
+.tp{display:flex;flex-direction:column;min-height:560px;max-height:calc(100vh - 120px);padding:12px 12px 12px;gap:10px;min-width:0}
+.tp-h{display:flex;align-items:center;gap:4px}
+.tp-title{flex:1;min-width:0;font-size:1rem;font-weight:600;background:none;border:0;padding:4px 6px;border-radius:var(--r3);color:var(--text)}
+.tp-title:hover,.tp-title:focus{background:var(--hover);outline:0}
+.tp-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px;font-size:.75rem;color:var(--text-3)}
+.tp-chips>span{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 9px;border-radius:999px;background:var(--hover)}
+.tp-chips .tp-n{background:none;color:var(--text-4);padding:0 2px}
+.tp-chip-d .date-in,.tp-chip-d button{font-size:.75rem;height:22px;padding:0 2px;background:none;border:0;box-shadow:none;color:inherit;min-width:0}
+.tp-tabs{align-self:flex-start;margin:0 4px}
+.tp-body{flex:1;min-height:0;overflow:auto;padding:2px 4px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin}
+.tp-wait{display:flex;align-items:center;gap:8px;color:var(--text-3);font-size:.8125rem;padding:6px 2px}
+.tp-wait .pl-busy,.tp-msg .pl-busy{position:static;margin:0;flex:none}
+.tp-day h4{display:flex;align-items:baseline;gap:8px;margin:0 0 4px;padding:0 4px;font-size:.8125rem}
+.tp-day h4 small{font-weight:400;color:var(--text-4);font-size:.75rem}
+.tp-it{display:flex;align-items:flex-start;gap:8px;padding:7px 6px;border-radius:var(--r2);cursor:default}
+.tp-it:hover,.tp-it.on{background:var(--hover)}
+.tp-t{flex:none;width:38px;padding-top:3px;font-size:.6875rem;color:var(--text-4);font-variant-numeric:tabular-nums;text-align:right}
+.tp-ic{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--blue)}
+.tp-ic[data-kind="food"]{background:color-mix(in srgb,var(--amber,#d29338) 16%,transparent);color:var(--amber,#d29338)}
+.tp-ic[data-kind="stay"]{background:color-mix(in srgb,var(--green,#23947e) 14%,transparent);color:var(--green,#23947e)}
+.tp-ic[data-kind="move"],.tp-ic[data-kind="other"]{background:var(--hover);color:var(--text-3)}
+.tp-tx{flex:1;min-width:0}.tp-tx b{display:block;font-size:.8125rem;font-weight:500;line-height:1.45}
+.tp-tx small{display:block;font-size:.75rem;color:var(--text-4);line-height:1.5}
+.tp-x{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--text-4);opacity:0}
+.tp-it:hover .tp-x,.tp-x:focus-visible{opacity:1}@media(hover:none){.tp-x{opacity:.6}}
+.tp-add{display:inline-flex;align-items:center;gap:5px;margin:2px 0 0 46px;height:26px;padding:0 10px;border-radius:999px;font-size:.75rem;color:var(--text-3);border:1px dashed var(--line-2)}
+@media(hover:hover){.tp-add:hover{background:var(--hover);color:var(--text)}}
+.tp-add-in{margin:2px 0 0 46px;width:calc(100% - 46px);height:30px;font-size:.8125rem}
+.tp-chat{gap:8px}
+.tp-hint{color:var(--text-4);font-size:.8125rem;text-align:center;margin:24px 0}
+.tp-msg{max-width:88%;padding:8px 12px;border-radius:14px;font-size:.8125rem;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.tp-msg.user{align-self:flex-end;background:var(--blue);color:var(--on-ac,#fff);border-bottom-right-radius:5px}
+.tp-msg.bot{align-self:flex-start;background:var(--hover);border-bottom-left-radius:5px}
+.tp-last{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:8px 12px;border-radius:14px;background:var(--hover);font-size:.75rem;line-height:1.55;color:var(--text-2)}
+.tp-last p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tp-last button{color:var(--blue);font-size:.75rem}
+.tp-err{font-size:.75rem;color:var(--red,#d0453a);padding:0 6px}
+.tp-form{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--paper)}
+.tp-form:focus-within{border-color:var(--blue)}
+.tp-form input{flex:1;min-width:0;height:30px;border:0;background:none;box-shadow:none;padding:0;font-size:.8125rem;outline:0}
+.tp-send{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:var(--on-ac,#fff)}
+.tp-send:disabled{background:var(--hover);color:var(--text-4)}
+/* 笔记空状态：图标、说明、按钮之间留出层次，两个按钮一样高、一样圆 */
+.notes-empty .empty{gap:14px;padding:32px 16px}
+.notes-empty .empty>.ic{width:28px;height:28px}
+.notes-empty .empty p{font-size:.875rem;margin:0}
+.notes-empty .empty .row{gap:10px!important;margin-top:4px}
+.notes-empty .empty .row .btn{height:32px;padding:0 14px;border-radius:999px!important;gap:6px}
+.notes-empty .empty .btn.ghost{border:1px solid var(--line-2);color:var(--text-2)}

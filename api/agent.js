@@ -242,7 +242,22 @@ const SYSTEM_MONEY = `${PERSONA}
 const MONEY_TXN = { type: 'object', additionalProperties: false, required: ['date', 'amount', 'currency', 'kind', 'category', 'merchant', 'note', 'source'], properties: { date: { type: 'string' }, amount: { type: 'number' }, currency: { type: 'string', enum: MONEY_CURS }, kind: { type: 'string', enum: ['out', 'in'] }, category: S_OR_NULL, merchant: S_OR_NULL, note: S_OR_NULL, source: { anyOf: [{ type: 'string', enum: MONEY_SOURCES }, { type: 'null' }] } } };
 const MONEY_SUB = { type: 'object', additionalProperties: false, required: ['name', 'amount', 'currency', 'cycle', 'next', 'card'], properties: { name: { type: 'string' }, amount: { type: 'number' }, currency: { type: 'string', enum: MONEY_CURS }, cycle: { type: 'string', enum: MONEY_CYCLES }, next: S_OR_NULL, card: S_OR_NULL } };
 const SCHEMA_MONEY = { type: 'object', additionalProperties: false, required: ['reply', 'txns', 'subs'], properties: { reply: { type: 'string' }, txns: { type: 'array', items: MONEY_TXN }, subs: { type: 'array', items: MONEY_SUB } } };
+const TRIP_KINDS = ['sight', 'food', 'stay', 'move', 'other'];
+const SYSTEM_TRIP = `${PERSONA}
+
+你的工作：帮对方把一趟旅行排成按天的行程，并在对话里按对方的要求改。要点：
+1. <context> 里有目的地、日期、人数、对方的要求，以及现在的行程（可能是空的）。天数以 <context> 的「天数」为准，days 的 day 从 1 开始，不要多也不要少。
+2. 每天 3–5 项，按时间顺序。每项：time 是 HH:MM（拿不准就 null）；title 是要做的事（不超过 20 字，比如「逛还剑湖和老城区」）；place 是具体地点或城市名（给地图用，写当地通用的名字）；lat / lng 是这个地点的大致经纬度（北纬、东经为正；不确定就 null，不要编到小数点后很多位）；note 是一句实用提示（怎么去、要不要预约、大概花多久，不超过 40 字，没有就 null）；kind 是 sight 景点 | food 吃 | stay 住 | move 交通（飞机、火车、换城市）| other。
+3. 排得现实：换城市的那天留出路上的时间；同一天的地点挨得近；第一天和最后一天考虑到达和离开；有小孩或老人就排松一点。跨国或跨城市的行程，用 move 项写清楚从哪到哪。
+4. 对方在闲聊、提问（「越南需要签证吗」）或者信息不够排行程时：days 给空数组，在 reply 里回答或只问一个最关键的问题。不要为了有输出而硬排。
+5. 对方要求修改（「第三天轻松一点」「把会安去掉」）：输出改完之后的完整 days（所有天，没改的原样保留），reply 用一两句话说改了什么。
+6. title：这趟旅行的短名字（不超过 16 字，比如「越南 + 中国 8 天」）；不需要改名就 null。
+7. 签证、价格、开放时间这些会变的信息，你只能给大致情况，在 reply 里提醒对方出发前自己核对一次。不要编具体的航班号、票价、酒店名。`;
+const N_OR_NULL = { anyOf: [{ type: 'number' }, { type: 'null' }] };
+const TRIP_ITEM = { type: 'object', additionalProperties: false, required: ['time', 'title', 'place', 'lat', 'lng', 'note', 'kind'], properties: { time: S_OR_NULL, title: { type: 'string' }, place: S_OR_NULL, lat: N_OR_NULL, lng: N_OR_NULL, note: S_OR_NULL, kind: { type: 'string', enum: TRIP_KINDS } } };
+const SCHEMA_TRIP = { type: 'object', additionalProperties: false, required: ['reply', 'title', 'days'], properties: { reply: { type: 'string' }, title: S_OR_NULL, days: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['day', 'items'], properties: { day: { type: 'integer' }, items: { type: 'array', items: TRIP_ITEM } } } } } };
 const JSON_HINT = {
+  trip: '只输出一个 JSON 对象：{"reply": "...", "title": null, "days": [{"day": 1, "items": [{"time": "09:00", "title": "...", "place": "...", "lat": 21.03, "lng": 105.85, "note": null, "kind": "sight|food|stay|move|other"}]}]}。不改行程时 days 为空数组。不要输出 JSON 之外的任何文字。',
   money: '只输出一个 JSON 对象：{"reply": "...", "txns": [{"date": "YYYY-MM-DD", "amount": 6.5, "currency": "CAD|USD|CNY", "kind": "out|in", "category": "...", "merchant": null, "note": null, "source": null}], "subs": [{"name": "...", "amount": 20, "currency": "USD", "cycle": "week|month|quarter|year", "next": null, "card": null}]}。没有就给空数组。不要输出 JSON 之外的任何文字。',
   capture: '只输出一个 JSON 对象：{"intent": "chat|capture|plan|modify", "reply": "...", "items": [...]}，每个 item 含 ref,kind,title,subitems,url,author,date,time,start,end,priority,tags,block_kind,notebook,body（没有就 null，tags 和 subitems 是数组）。不要输出 JSON 之外的任何文字。',
   doc: '只输出一个 JSON 对象：{"reply": "...", "markdown": "..."}（不需要改正文时 markdown 为 null）。markdown 字符串里的换行写成 \\n。不要输出 JSON 之外的任何文字。',
@@ -269,6 +284,18 @@ function contextBlock(c, mode) {
     if (c.section) lines.push(`这一段（rewrite / answer 的对象）：\n${String(c.section).slice(0, 4000)}`);
     if (c.after) lines.push(`这个位置后面的内容（节选）：\n${String(c.after).slice(0, 800)}`);
     if (Array.isArray(c.thread) && c.thread.length) lines.push(`评论线程（旧在前）：\n${c.thread.slice(-8).map((m) => `${String(m.by || '').slice(0, 20)}：${String(m.body || '').slice(0, 600)}`).join('\n')}`);
+    return lines.join('\n');
+  }
+  if (mode === 'trip') {
+    lines.push(`目的地：${String(c.where || '（还没定）').slice(0, 80)}`);
+    if (c.from) lines.push(`出发地：${String(c.from).slice(0, 40)}`);
+    lines.push(`日期：${c.start || '（还没定）'}${c.end ? ' 到 ' + c.end : ''}`);
+    lines.push(`天数：${Math.min(21, Math.max(1, parseInt(c.nDays, 10) || 1))}`);
+    if (c.who) lines.push(`同行：${String(c.who).slice(0, 60)}`);
+    if (c.brief) lines.push(`对方的要求：${String(c.brief).slice(0, 2000)}`);
+    const days = Array.isArray(c.days) ? c.days.slice(0, 21) : [];
+    const has = days.some((d) => d && Array.isArray(d.items) && d.items.length);
+    lines.push(has ? `现在的行程：\n${days.map((d, i) => `第 ${i + 1} 天${d && d.date ? '（' + d.date + '）' : ''}：${((d && d.items) || []).slice(0, 8).map((x) => `${x.time ? x.time + ' ' : ''}${String(x.title || '').slice(0, 30)}${x.place ? ' @' + String(x.place).slice(0, 24) : ''}`).join('；') || '（空）'}`).join('\n')}` : '现在的行程：（空，还没排）');
     return lines.join('\n');
   }
   if (mode === 'money') {
@@ -467,24 +494,24 @@ export default async function handler(req, res) {
 
 // 真正干活的部分，和 HTTP 分开，方便 tools/eval-agent.mjs 直接调用做评测
 export async function runAgent(body, cfg) {
-  const mode = ['breakdown', 'doc', 'stuck', 'learn', 'money'].includes(body.mode) ? body.mode : 'capture';
+  const mode = ['breakdown', 'doc', 'stuck', 'learn', 'money', 'trip'].includes(body.mode) ? body.mode : 'capture';
   const text = String(body.text || '').trim().slice(0, mode === 'money' ? 20000 : 4000); // 记账：账单 / 邮件可能很长
   if (!text) return { status: 400, body: { error: 'text required' } };
-  const history = mode === 'capture' ? (Array.isArray(body.history) ? body.history : []).filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-8).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
-  const system0 = { breakdown: SYSTEM_BREAKDOWN, doc: SYSTEM_DOC, stuck: SYSTEM_STUCK, learn: SYSTEM_LEARN, money: SYSTEM_MONEY }[mode] || SYSTEM_CAPTURE;
+  const history = mode === 'capture' || mode === 'trip' ? (Array.isArray(body.history) ? body.history : []).filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-8).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
+  const system0 = { breakdown: SYSTEM_BREAKDOWN, doc: SYSTEM_DOC, stuck: SYSTEM_STUCK, learn: SYSTEM_LEARN, money: SYSTEM_MONEY, trip: SYSTEM_TRIP }[mode] || SYSTEM_CAPTURE;
   // 界面是英文：给人看的字都用英文写（JSON 的键、枚举值不变）
   const system = body.lang === 'en' ? system0 + '\n\n界面语言：English。reply、title、steps、body、note 等所有给人看的文字都用英文写；JSON 的键、kind 等枚举值、日期时间格式保持原样。' : system0;
-  const schema = { breakdown: SCHEMA_BREAKDOWN, doc: SCHEMA_DOC, stuck: SCHEMA_STUCK, learn: SCHEMA_LEARN, money: SCHEMA_MONEY }[mode] || SCHEMA_CAPTURE;
+  const schema = { breakdown: SCHEMA_BREAKDOWN, doc: SCHEMA_DOC, stuck: SCHEMA_STUCK, learn: SCHEMA_LEARN, money: SCHEMA_MONEY, trip: SCHEMA_TRIP }[mode] || SCHEMA_CAPTURE;
   // 学习画布可以带一张图（截图 / 拍的题）。DeepSeek 看不了图片
   const img = (mode === 'learn' || mode === 'money') && body.image && typeof body.image === 'object' && /^image\/(png|jpeg|webp|gif)$/.test(body.image.type) && typeof body.image.data === 'string' && /^[A-Za-z0-9+/=]+$/.test(body.image.data.slice(0, 200)) && body.image.data.length < 4.4e6 ? body.image : null;
   if (img && cfg.provider === 'deepseek') return { status: 400, body: { error: '现在用的是 DeepSeek，它看不了图片。可以把题目文字粘贴进来，或者在设置里换成 Claude', needVision: true } };
-  const userMsg = { role: 'user', content: `<context>\n${contextBlock(body.context, mode)}\n</context>\n\n${{ breakdown: '要拆的事', doc: '要求', stuck: '对方自己说的', learn: '对方的问题', money: '要识别的内容' }[mode] || '说的话'}：${text}` };
+  const userMsg = { role: 'user', content: `<context>\n${contextBlock(body.context, mode)}\n</context>\n\n${{ breakdown: '要拆的事', doc: '要求', stuck: '对方自己说的', learn: '对方的问题', money: '要识别的内容', trip: '对方说的' }[mode] || '说的话'}：${text}` };
   if (img) userMsg.content = [{ type: 'image', source: { type: 'base64', media_type: img.type, data: img.data } }, { type: 'text', text: userMsg.content }];
   const messages = [...history, userMsg];
 
   let got;
   try {
-    got = cfg.provider === 'deepseek' ? await askDeepSeek(cfg, system, messages, mode) : await askClaude(cfg, system, schema, messages, mode === 'learn' || mode === 'money' ? 8000 : 4096);
+    got = cfg.provider === 'deepseek' ? await askDeepSeek(cfg, system, messages, mode) : await askClaude(cfg, system, schema, messages, mode === 'learn' || mode === 'money' || mode === 'trip' ? 8000 : 4096);
     // DeepSeek：空内容 / 坏 JSON / 被截断 → 最多再试两次（第二次不开 json 模式），用量累加
     for (let k = 1; k <= 2 && cfg.provider === 'deepseek' && (!got.out || got.truncated); k++) {
       const again = await askDeepSeek(cfg, system, messages, mode, k);
@@ -519,6 +546,11 @@ export async function runAgent(body, cfg) {
     const txns = (Array.isArray(got.out.txns) ? got.out.txns : []).map((t) => t && amt(t.amount) ? { date: day(t.date), amount: amt(t.amount), currency: cur(t.currency), kind: t.kind === 'in' ? 'in' : 'out', category: str(t.category, 20) || '', merchant: str(t.merchant, 40) || '', note: str(t.note, 60) || '', source: MONEY_SOURCES.includes(t.source) ? t.source : '' } : null).filter(Boolean).slice(0, 300);
     const subs = (Array.isArray(got.out.subs) ? got.out.subs : []).map((x) => x && str(x.name, 40) && amt(x.amount) ? { name: str(x.name, 40), amount: amt(x.amount), currency: cur(x.currency), cycle: MONEY_CYCLES.includes(x.cycle) ? x.cycle : 'month', next: day(x.next), card: str(x.card, 30) || '' } : null).filter(Boolean).slice(0, 60);
     return { status: 200, body: { ...base, txns, subs } };
+  }
+  if (mode === 'trip') {
+    const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v * 1e4) / 1e4 : null);
+    const days = (Array.isArray(got.out.days) ? got.out.days : []).slice(0, 21).map((d) => ({ items: (Array.isArray(d && d.items) ? d.items : []).map((x) => { const title = x && str(x.title, 60); if (!title) return null; const lat = num(x.lat, -90, 90), lng = num(x.lng, -180, 180); return { time: validTime(x.time), title, place: str(x.place, 60) || '', lat: lat != null && lng != null ? lat : null, lng: lat != null && lng != null ? lng : null, note: str(x.note, 120) || '', kind: TRIP_KINDS.includes(x.kind) ? x.kind : 'other' }; }).filter(Boolean).slice(0, 8) }));
+    return { status: 200, body: { ...base, title: str(got.out.title, 40) || '', days: days.some((d) => d.items.length) ? days : [] } };
   }
   if (mode === 'breakdown') {
     const steps = (Array.isArray(got.out.steps) ? got.out.steps : []).map(validateStep).filter(Boolean).slice(0, 7);

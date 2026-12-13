@@ -10,6 +10,7 @@ import { go } from '../nav.js';
 import { dragProps, dropProps } from '../dnd.js';
 import { searchPlace } from '../weather.js';
 import { toast } from '../nav.js';
+import { PlanModal, PlanPanel, planStops, daysOf } from './tripplan.js';
 
 // 地点搜索：打字就出候选（Open-Meteo 地名库，中文可搜），选一个自动填省 / 国家 / 经纬度
 function PlaceSearch({ value, onInput, onPick, hasCoords }) {
@@ -85,31 +86,36 @@ export default function Explore({ route }) {
   const [editing, setEditing] = useState(null);
   const [modal, setModal] = useState(false);
   const [kind, setKind] = useState('all');
+  // 规划中的行程：打开一趟（右边换成行程和对话），星球上显示这趟的每一站
+  const [planId, setPlanId] = useState((route && route.query && route.query.plan) || null);
+  const [planNew, setPlanNew] = useState(false); const [autoAsk, setAutoAsk] = useState(null); const [stop, setStop] = useState(null);
+  const plan = planId && s.trips.find((t) => t.id === planId && t.kind === 'plan');
   const canvas = useRef();
   const globe = useRef();
-  const trips = useMemo(() => sortBy(kind === 'all' ? s.trips : s.trips.filter((t) => (t.kind || 'trip') === kind), '-date'), [s.trips, kind]);
-  const markers = useMemo(() => s.trips.map((t) => ({ id: t.id, lat: t.lat, lng: t.lng, label: t.place, kind: t.kind || 'trip' })), [s.trips]);
+  const trips = useMemo(() => (() => { const l = sortBy(kind === 'all' ? s.trips : s.trips.filter((t) => (t.kind || 'trip') === kind), '-date'); return [...l.filter((t) => t.kind === 'plan'), ...l.filter((t) => t.kind !== 'plan')]; })(), [s.trips, kind]);
+  const markers = useMemo(() => (plan ? planStops(plan) : s.trips.filter((t) => typeof t.lat === 'number' && typeof t.lng === 'number').map((t) => ({ id: t.id, lat: t.lat, lng: t.lng, label: t.place, kind: t.kind === 'plan' ? 'wish' : t.kind || 'trip' }))), [s.trips, plan]);
 
   useEffect(() => {
-    globe.current = mountGlobe(canvas.current, { markers, onSelect: (id) => setSel(id) });
+    globe.current = mountGlobe(canvas.current, { markers, onSelect: (id) => (String(id).startsWith('stop:') ? setStop(id) : setSel(id)) });
     return () => globe.current && globe.current.destroy();
   }, []);
   useEffect(() => { globe.current && globe.current.setMarkers(markers); }, [markers]);
-  useEffect(() => { globe.current && globe.current.select(sel); }, [sel]);
+  useEffect(() => { globe.current && globe.current.select(plan ? stop : sel); }, [sel, stop, !!plan]);
+  const openPlan = (id) => { setStop(null); setSel(null); setPlanId(id); };
 
-  const countries = useMemo(() => { const m = new Map(); s.trips.filter((t) => t.kind !== 'wish').forEach((t) => { const k = t.country || '未知'; m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1]); }, [s.trips]);
-  const regions = new Set(s.trips.filter((t) => t.kind !== 'wish' && t.region).map((t) => t.country + t.region)).size;
-  const selTrip = s.trips.find((t) => t.id === sel);
+  const countries = useMemo(() => { const m = new Map(); s.trips.filter((t) => t.kind !== 'wish' && t.kind !== 'plan').forEach((t) => { const k = t.country || '未知'; m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1]); }, [s.trips]);
+  const regions = new Set(s.trips.filter((t) => t.kind !== 'wish' && t.kind !== 'plan' && t.region).map((t) => t.country + t.region)).size;
+  const selTrip = !plan && s.trips.find((t) => t.id === sel && t.kind !== 'plan');
 
   return html`<div>
     <div class="page-h">
-      <div class="acts"><${Btn} kind="primary" icon="plus" onClick=${() => { setEditing(null); setModal(true); }}>记录足迹<//></div>
+      <div class="acts"><${Btn} kind="primary" icon="sparkle" onClick=${() => setPlanNew(true)}>规划旅行<//><${Btn} icon="plus" onClick=${() => { setEditing(null); setModal(true); }}>记录足迹<//></div>
     </div>
     <div class="explore">
       <div class="stack">
         <${Card} class="globe-card grow" pad=${false} style="min-height:480px">
           <canvas ref=${canvas}></canvas>
-          <div class="stat"><span><b>${countries.length}</b><small>国家 / 地区</small></span><span><b>${regions}</b><small>省 / 州</small></span><span><b>${s.trips.filter((t) => t.kind !== 'wish').length}</b><small>足迹</small></span></div>
+          <div class="stat"><span><b>${countries.length}</b><small>国家 / 地区</small></span><span><b>${regions}</b><small>省 / 州</small></span><span><b>${s.trips.filter((t) => t.kind !== 'wish' && t.kind !== 'plan').length}</b><small>足迹</small></span></div>
           <div class="gbtns">
             <button class="gbtn" title="放大（滚轮 / 双击）" onClick=${() => globe.current.zoomBy(1.4)}><${Icon} name="plus" size=${14} /></button>
             <button class="gbtn" title="缩小" onClick=${() => globe.current.zoomBy(1 / 1.4)}><${Icon} name="minus" size=${14} /></button>
@@ -125,16 +131,20 @@ export default function Explore({ route }) {
         <//>`}
       </div>
       <${Splitter} varName="expside" min=${260} max=${560} dir=${-1} class="sp-col" />
-      <div class="stack">
-        <${Card} class="grow" title="地点列表" sub="按时间倒序" action=${html`<div class="seg" data-liquid="button"><span class="liq"></span>${[['all', '全部'], ['trip', '旅行'], ['live', '居住'], ['wish', '想去']].map(([v, n]) => html`<button type="button" class=${kind === v ? 'on' : ''} onClick=${() => setKind(v)} ...${v === 'all' ? {} : dropProps('trip', (d) => upsert('trips', { id: d.id, kind: v }))}>${n}</button>`)}</div>`}>
-          ${trips.length === 0 ? html`<${Empty} icon="pin" text="还没有足迹。" />` : html`<div class="trip-list">${trips.map((t) => html`<div class=${'trip ' + (sel === t.id ? 'on' : '')} key=${t.id} ...${dragProps('trip', { id: t.id })} onClick=${() => setSel(t.id)} onContextMenu=${(e) => ctxMenu(e, [{ label: '在星球上查看', icon: 'globe', onClick: () => setSel(t.id) }, { label: hasPage(t) ? '打开游记' : '写游记', icon: 'note', onClick: () => tripPage(t) }, { label: '编辑', icon: 'edit', onClick: () => { setEditing(t); setModal(true); } }, 'sep', ...[['trip', '旅行'], ['live', '居住过'], ['wish', '想去']].map(([v, n]) => ({ label: n, icon: (t.kind || 'trip') === v ? 'check' : 'pin', onClick: () => upsert('trips', { id: t.id, kind: v }) })), 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => removeUndo('trips', t.id, t.title || t.place || t.url) }], t.place)}>
+      ${plan ? html`<${PlanPanel} key=${plan.id} plan=${plan} autoAsk=${autoAsk === plan.id} onAsked=${() => setAutoAsk(null)} onBack=${() => { setPlanId(null); setStop(null); }} selStop=${stop} onSelStop=${setStop} />` : html`<div class="stack">
+        <${Card} class="grow" title="地点" action=${html`<div class="seg" data-liquid="button"><span class="liq"></span>${[['all', '全部'], ['plan', '计划'], ['trip', '旅行'], ['live', '居住'], ['wish', '想去']].map(([v, n]) => html`<button type="button" class=${kind === v ? 'on' : ''} onClick=${() => setKind(v)} ...${v === 'all' || v === 'plan' ? {} : dropProps('trip', (d) => upsert('trips', { id: d.id, kind: v }))}>${n}</button>`)}</div>`}>
+          ${trips.length === 0 ? html`<${Empty} icon="pin" text="还没有足迹。" />` : html`<div class="trip-list">${trips.map((t) => t.kind === 'plan' ? html`<div class="trip" key=${t.id} onClick=${() => openPlan(t.id)} onContextMenu=${(e) => ctxMenu(e, [{ label: '打开行程', icon: 'calendar', onClick: () => openPlan(t.id) }, 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => removeUndo('trips', t.id, t.place) }], t.place)}>
+            <div class="pinic" data-kind="plan"><${Icon} name="calendar" size=${14} /></div>
+            <div class="ti"><b>${t.place}</b><small>${[t.where !== t.place && t.where, t.date && `${t.date}${t.end ? ' – ' + t.end : ''}`, `${daysOf(t).length} 天`].filter(Boolean).join(' · ')}</small></div>
+          </div>` : html`<div class=${'trip ' + (sel === t.id ? 'on' : '')} key=${t.id} ...${dragProps('trip', { id: t.id })} onClick=${() => setSel(t.id)} onContextMenu=${(e) => ctxMenu(e, [{ label: '在星球上查看', icon: 'globe', onClick: () => setSel(t.id) }, { label: hasPage(t) ? '打开游记' : '写游记', icon: 'note', onClick: () => tripPage(t) }, { label: '编辑', icon: 'edit', onClick: () => { setEditing(t); setModal(true); } }, 'sep', ...[['trip', '旅行'], ['live', '居住过'], ['wish', '想去']].map(([v, n]) => ({ label: n, icon: (t.kind || 'trip') === v ? 'check' : 'pin', onClick: () => upsert('trips', { id: t.id, kind: v }) })), 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => removeUndo('trips', t.id, t.title || t.place || t.url) }], t.place)}>
             <div class="pinic" data-kind=${t.kind || 'trip'}><${Icon} name=${t.kind === 'wish' ? 'star' : t.kind === 'live' ? 'home' : 'pin'} size=${14} /></div>
             <div class="ti"><b>${t.place}</b><small>${t.region ? t.region + ' · ' : ''}${t.country} · ${t.date}</small>${t.note && html`<p>${t.note}</p>`}</div>
           </div>`)}</div>`}
         <//>
         ${countries.length > 0 && html`<${Card} title="去过"><div class="country-list">${countries.map(([c, n]) => html`<div class="r"><span>${c}</span><b>${n}</b></div>`)}</div><//>`}
-      </div>
+      </div>`}
     </div>
+    <${PlanModal} open=${planNew} PlaceSearch=${PlaceSearch} onClose=${() => setPlanNew(false)} onCreate=${(p) => { setPlanNew(false); setAutoAsk(p.id); openPlan(p.id); }} />
     <${TripModal} open=${modal} trip=${editing} onClose=${() => setModal(false)} />
   </div>`;
 }
