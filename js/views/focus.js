@@ -14,7 +14,7 @@ import { BattleCard } from './battle.js';
 import { doingOf, setDoing } from '../doing.js';
 import { mainFirst, isMain } from '../quest.js';
 import { TodoModal } from './todos.js';
-import { Hourglass } from '../hourglass.js';
+import { Hourglass, SAND_COLORS } from '../hourglass.js';
 
 export function usePomo() {
   const [st, set] = useState(pomo.get());
@@ -167,10 +167,13 @@ export function SandTimer({ initialTodo = '' }) {
   const name = MODES.find((m) => m[0] === mode)[1];
   const state = idle ? (mode === 'work' ? '轻点沙漏，开始专注' : '轻点沙漏，休息一会儿') : pst.paused ? '已暂停 · 轻点沙漏继续' : pst.phase === 'work' ? '专注中' : name;
   const round = (pst.count || 0) % pomo.LONG_EVERY;
+  const color = SAND_COLORS[s.settings.sandColor] ? s.settings.sandColor : 'sand';
+  const setColor = (v) => update((d) => { d.settings.sandColor = v; });
+  const colorMenu = (e) => ctxMenu(e, Object.entries(SAND_COLORS).map(([k, c]) => ({ label: c.name, color: c.dot, icon: color === k ? 'check' : '', onClick: () => setColor(k) })), '沙子颜色');
   return html`<section class=${'sand ' + pst.phase + ' m-' + mode + (pst.paused ? ' paused' : '')}>
     <div class="sd-modes" role="tablist" aria-label="计时模式">${MODES.map(([k, l]) => html`<button key=${k} type="button" role="tab" aria-selected=${mode === k} class=${mode === k ? 'on' : ''} disabled=${!idle && mode !== k} onClick=${() => idle && setPick(k)}>${l}</button>`)}</div>
-    <button type="button" class="sd-glass" onClick=${tap} aria-label=${idle ? '翻转沙漏，开始' + name : pst.paused ? '继续' : '暂停'} title=${idle ? '点一下，翻转沙漏开始' : pst.paused ? '点一下继续' : '点一下暂停'}>
-      <${Hourglass} getFrac=${sandFrac} running=${!idle && !pst.paused} tone=${mode === 'work' ? 'work' : 'break'} runKey=${idle ? '' : pst.phase + ':' + pst.startedAt} />
+    <button type="button" class="sd-glass" onClick=${tap} onContextMenu=${colorMenu} aria-label=${idle ? '翻转沙漏，开始' + name : pst.paused ? '继续' : '暂停'} title=${idle ? '点一下，翻转沙漏开始' : pst.paused ? '点一下继续' : '点一下暂停'}>
+      <${Hourglass} getFrac=${sandFrac} running=${!idle && !pst.paused} tone=${mode === 'work' ? 'work' : 'break'} runKey=${idle ? '' : pst.phase + ':' + pst.startedAt} color=${color} />
     </button>
     <div class="sd-read">
       ${hide ? html`<button type="button" class="sd-show" onClick=${toggle}><${Icon} name="eye" size=${13} /> 显示时间</button>`
@@ -179,20 +182,21 @@ export function SandTimer({ initialTodo = '' }) {
       ${mode === 'work' && (pst.label || '').trim() && (!idle || task) && html`<div class="sd-task">${pst.label}${pst.goal && html`<small>这轮：${pst.goal}</small>`}</div>`}
       <div class="sd-dots" title=${`每 ${pomo.LONG_EVERY} 轮专注后是一次长休息`}>${Array.from({ length: pomo.LONG_EVERY }, (_, i) => html`<i key=${i} class=${i < round ? 'on' : ''}></i>`)}</div>
     </div>
-    ${rv ? html`<${Checkpoint} rv=${rv} key=${rv.sid} />` : idle ? html`
+    ${rv ? html`<${Checkpoint} rv=${rv} key=${rv.sid} />${!idle && html`<button type="button" class="cp-skip" onClick=${() => pomo.stop(false)}>取消休息</button>`}` : idle ? html`
       ${mode === 'work' && html`<div class="tt-prep sd-prep">
         ${task ? html`<div class="tp-task"><span class="tp-k">现在做</span><b>${task.title}</b><button type="button" class="ibtn" title="不绑定待办" onClick=${() => { pomo.setLabel('', ''); pomo.setGoal(''); }}><${Icon} name="x" size=${13} /></button></div>`
         : html`<input class="tt-label" type="text" value=${pst.label || ''} placeholder="这一轮推进什么？" onInput=${(e) => pomo.setLabel(e.target.value, '')} onKeyDown=${(e) => { if (e.key === 'Enter') begin(); }} />`}
         <input class="tt-label tt-goal" type="text" value=${pst.goal || ''} placeholder="这轮最小目标（可选）" onInput=${(e) => pomo.setGoal(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') begin(); }} />
       </div>`}
       <div class="sd-lens" role="group" aria-label=${name + '时长'}>${MODE_LENS[mode].map((n) => html`<button key=${n} type="button" class=${len === n ? 'on' : ''} onClick=${() => setLen(n)}>${n} 分</button>`)}<button type="button" class=${MODE_LENS[mode].includes(len) ? '' : 'on'} onClick=${custom}>${MODE_LENS[mode].includes(len) ? '自定义' : len + ' 分 · 改'}</button></div>
+      <div class="sd-colors" role="group" aria-label="沙子颜色">${Object.entries(SAND_COLORS).map(([k, c]) => html`<button key=${k} type="button" class=${color === k ? 'on' : ''} title=${'沙子颜色：' + c.name} aria-label=${'沙子颜色：' + c.name} aria-pressed=${color === k} style=${`--c:${c.dot}`} onClick=${() => setColor(k)}></button>`)}</div>
       <div class="sd-acts">
         <button type="button" class="sd-btn main" onClick=${() => begin()}>${mode === 'work' ? '开始专注' : '开始休息'}</button>
         ${mode === 'work' && html`<button type="button" class="sd-btn" title="不想开始的时候，先只做 2 分钟；到点可以停，也可以接着做" onClick=${() => begin(2)}>先做 2 分钟</button>`}
       </div>`
     : html`<div class="sd-acts">
         <button type="button" class="sd-btn main" onClick=${tap}>${pst.paused ? '继续' : '暂停'}</button>
-        <button type="button" class="sd-btn" title="放弃这一段，沙漏归零（不记录）" onClick=${() => pomo.stop(false)}>重置</button>
+        <button type="button" class="sd-btn" title="取消这一段，沙漏归零（不记录）" onClick=${() => pomo.stop(false)}>取消</button>
         ${pst.phase === 'work' ? html`<button type="button" class="sd-btn" title="这轮先到这，记一下" onClick=${() => pomo.stop(true)}>完成并记录</button>` : html`<button type="button" class="sd-btn" onClick=${() => pomo.skip()}>跳过休息</button>`}
       </div>`}
   </section>`;

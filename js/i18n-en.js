@@ -2830,5 +2830,10 @@ export const PATTERNS = {
 "计时模式": "Timer mode",
 "几分钟？（1–{0}）": "How many minutes? (1–{0})",
 "短休息时长": "Short break length",
-"长休息时长": "Long break length"
+"长休息时长": "Long break length",
+"取消这一段，沙漏归零（不记录）": "Cancel this session and reset the hourglass (not logged)",
+"取消休息": "Cancel break",
+"沙子颜色": "Sand color",
+"沙子颜色：{0}": "Sand color: {0}",
+"沙": "Sand"
 };

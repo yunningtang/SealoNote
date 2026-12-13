@@ -31,14 +31,22 @@ const PAL = {
   light: { sand: ['#e0d3bd', '#bba98c'], rest: ['#c7d1cc', '#98a8a2'], hi: '255,252,244', stroke: ['rgba(72,78,88,.38)', 'rgba(72,78,88,.15)'], body: 'rgba(132,142,156,', spec: 'rgba(255,255,255,', specA: 0.95, shade: 'rgba(40,44,52,', cap: ['#f6f3ee', '#dcd7ce'], capEdge: 'rgba(60,54,44,.2)', shadow: 'rgba(48,42,32,', glow: '232,201,148', grain: ['#cdbd9f', '#b5a385', '#e6dac5'] },
   dark: { sand: ['#d6c8ae', '#9a8d76'], rest: ['#b4c2bd', '#7a8a85'], hi: '255,248,232', stroke: ['rgba(255,255,255,.46)', 'rgba(255,255,255,.13)'], body: 'rgba(255,255,255,', spec: 'rgba(255,255,255,', specA: 0.5, shade: 'rgba(0,0,0,', cap: ['#505053', '#2c2c2e'], capEdge: 'rgba(255,255,255,.14)', shadow: 'rgba(0,0,0,', glow: '255,232,190', grain: ['#d8cab0', '#b3a58b', '#efe4cf'] },
 };
+// 沙子的颜色（专注时）：都压低了饱和度，[浅处, 深处]
+export const SAND_COLORS = {
+  sand: { name: '沙', dot: '#cdbc9e' },
+  green: { name: '绿', dot: '#9db893', light: ['#c9dabf', '#8eaa84'], dark: ['#bdd1b3', '#7b9571'] },
+  blue: { name: '蓝', dot: '#96a9bf', light: ['#c6d3e0', '#8a9db3'], dark: ['#b6c6d7', '#74889e'] },
+  rose: { name: '粉', dot: '#c9a19c', light: ['#e6cdc9', '#ba948f'], dark: ['#dbbfba', '#9d7873'] },
+  ink: { name: '墨', dot: '#6f6d68', light: ['#93918c', '#5a5853'], dark: ['#e6e4df', '#aaa8a3'] },
+};
 let SPECK = null;
 function speckle() { if (SPECK) return SPECK; const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); for (let i = 0; i < 1500; i++) { const d = Math.random() < 0.5; x.fillStyle = d ? `rgba(60,48,30,${0.05 + Math.random() * 0.16})` : `rgba(255,250,238,${0.06 + Math.random() * 0.26})`; x.fillRect(Math.random() * 96, Math.random() * 96, 0.9, 0.9); } return (SPECK = c); }
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-export function Hourglass({ getFrac, running, tone = 'work', runKey = '' }) {
+export function Hourglass({ getFrac, running, tone = 'work', runKey = '', color = 'sand' }) {
   const cv = useRef();
-  const P = useRef({}); P.current = { getFrac, running, tone, runKey };
+  const P = useRef({}); P.current = { getFrac, running, tone, runKey, color };
   const S = useRef(null);
   useEffect(() => {
     const el = cv.current, ctx = el.getContext('2d');
@@ -125,7 +133,9 @@ export function Hourglass({ getFrac, running, tone = 'work', runKey = '' }) {
       // ---------- 画 ----------
       const sc = s.px / V, T = paths();
       ctx.setTransform(sc, 0, 0, sc, 0, 0); ctx.clearRect(0, 0, V, V);
-      const sandA = mix(pal.sand[0], pal.rest[0], s.tone), sandB = mix(pal.sand[1], pal.rest[1], s.tone);
+      const own = (SAND_COLORS[p.color] || {})[pal === PAL.dark ? 'dark' : 'light'] || pal.sand;
+      const sandA = mix(own[0], pal.rest[0], s.tone), sandB = mix(own[1], pal.rest[1], s.tone);
+      const grains = p.color && p.color !== 'sand' ? [sandA, sandB, sandA] : pal.grain;
       // 落地的影子
       const sh = ctx.createRadialGradient(CX, CY + 172, 4, CX, CY + 172, 120); sh.addColorStop(0, pal.shadow + (0.2 * (0.55 + 0.45 * Math.abs(cos))) + ')'); sh.addColorStop(1, pal.shadow + '0)');
       ctx.save(); ctx.translate(0, (CY + 172) * (1 - 0.14)); ctx.scale(1, 0.14); ctx.fillStyle = sh; ctx.fillRect(CX - 130, CY + 172 - 130, 260, 260); ctx.restore();
@@ -151,7 +161,7 @@ export function Hourglass({ getFrac, running, tone = 'work', runKey = '' }) {
       // 沙流和沙粒（世界坐标：永远竖直往下）
       ctx.save(); ctx.clip(T.glass); ctx.rotate(-s.th);
       if (s.flow > 0.02 && !flipping) { const y1 = landY(0); const lg = ctx.createLinearGradient(0, 0, 0, y1); lg.addColorStop(0, sandB); lg.addColorStop(1, sandA); ctx.globalAlpha = clamp(s.flow) * 0.62; ctx.fillStyle = lg; ctx.fillRect(-0.9 - 0.3 * clamp(s.flow - 1), 0, 1.8 + 0.6 * clamp(s.flow - 1), Math.max(0, y1)); ctx.globalAlpha = 1; }
-      for (const q of s.parts) { ctx.fillStyle = q.last ? `rgb(${pal.hi})` : pal.grain[q.c || 0]; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.2832); ctx.fill(); }
+      for (const q of s.parts) { ctx.fillStyle = q.last ? `rgb(${pal.hi})` : grains[q.c || 0]; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.2832); ctx.fill(); }
       ctx.restore();
       // 体积感：两侧略暗
       ctx.save(); ctx.clip(T.glass);

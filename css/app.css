@@ -5641,3 +5641,8 @@ html[data-theme="dark"] .sd-btn.main{color:#191919}
 .focus-page2.quiet .sd-glass{width:min(100%,400px)}
 @media (max-width:520px){.sd-modes{gap:20px}.sd-glass{width:min(100%,300px)}.sd-acts{flex-wrap:wrap}}
 @media (prefers-reduced-motion:reduce){.sd-glass,.sd-btn{transition:none}}
+.sd-colors{display:flex;gap:4px;margin-top:14px}
+.sd-colors button{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;transition:transform .16s var(--ease)}
+.sd-colors button::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 0 var(--c);transition:box-shadow .2s var(--ease)}
+.sd-colors button.on::before{box-shadow:0 0 0 2px var(--bg,var(--paper)),0 0 0 3.5px var(--c)}
+.sd-colors button:active{transform:scale(.88);transition-duration:0s}
