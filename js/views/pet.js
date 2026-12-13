@@ -350,7 +350,7 @@ export default function Pet({ preview = false, bare = false }) {
   const bar = html`<div class="pet-bar">
     ${btn('note', '打开便签', openSticky, false, '便签')}
     ${pomoOn ? btn(st.paused ? 'play' : 'pause', st.paused ? '继续番茄钟' : '暂停番茄钟', () => (st.paused ? pomo.resume() : pomo.pause()), false, st.paused ? '继续' : '暂停') : btn('clock', '专注 25 分钟', () => { pomo.start({ label: '专注' }); say('开始啦，我陪你'); }, false, '专注')}
-    ${btn('chat', '和汤圆聊聊', () => (window.sealonote && window.sealonote.showAI ? window.sealonote.showAI() : (location.hash = '#/seal')), false, '聊天')}
+    ${btn('chat', '和汤圆聊聊', () => { if (window.sealonote && window.sealonote.openMain) { try { localStorage.setItem('ytos.seal.openReq', String(Date.now())); } catch {} window.sealonote.openMain(''); } else location.hash = '#/seal'; }, false, '聊天')}
     ${btn('dots', '更多', more, panel, '更多')}
   </div>`;
   const timer = pomoOn && html`<button type="button" class=${'pet-chip pet-timer ' + st.phase + (st.paused ? ' paused' : '')} title=${st.paused ? '点一下继续' : '点一下暂停'} onClick=${(e) => { e.stopPropagation(); st.paused ? pomo.resume() : pomo.pause(); }}>

@@ -374,7 +374,6 @@ export function Seal({ ghost = false, standalone = false } = {}) {
         { label: '新对话', icon: 'plus', onClick: () => { api.current.newThread && api.current.newThread(); setOpen(true); } },
         { label: '历史对话', icon: 'clock', onClick: () => { api.current.showHistory && api.current.showHistory(); setOpen(true); } },
         { label: openRef.current ? '关闭对话' : '打开对话', icon: 'maximize', onClick: () => setOpen((o) => !o) },
-        window.sealonote && window.sealonote.showAI && { label: '在单独的窗口里聊', icon: 'external', hint: 'Ctrl+Shift+Y', onClick: () => { setOpen(false); window.sealonote.showAI(); } },
         deskPet && deskPet.outAt && { label: '放到桌面上', icon: 'right', hint: '或者直接拖出窗口', onClick: () => deskPet.outAt(window.screenX + window.outerWidth - 140, window.screenY + window.outerHeight - 60) },
         'sep',
         { label: tuckOn() ? '闲时贴边：开' : '闲时贴边：关', icon: 'right', hint: '没人理时缩到屏幕边上', onClick: () => update((d) => { d.settings.sealTuck = d.settings.sealTuck === false; }) },
@@ -736,8 +735,11 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     const h = (e) => { setOpen(true); const t = e.detail; if (t) setTimeout(() => ask(t), 60); };
     const hb = (e) => { setOpen(true); const t = e.detail; if (t) setTimeout(() => breakdown(t), 60); };
     const ho = (e) => { const d = e.detail || {}; if (d.mode) setMode(d.mode); setView('chat'); setOpen(true); if (d.text) setTimeout(() => { setTxt(d.text); if (d.cmode !== undefined) setCmode(d.cmode); inRef.current && inRef.current.focus(); }, 60); else setTimeout(() => inRef.current && inRef.current.focus(), 60); };
+    // 桌面汤圆上点「聊天」：不再另开窗口，在主窗口里打开对话
+    const hs = (e) => { if (e.key === 'ytos.seal.openReq' && e.newValue && !standalone) ho({ detail: { mode: 'full' } }); };
+    window.addEventListener('storage', hs);
     window.addEventListener('seal:open', ho);
-    window.addEventListener('seal:ask', h); window.addEventListener('seal:breakdown', hb); return () => { window.removeEventListener('seal:open', ho); window.removeEventListener('seal:ask', h); window.removeEventListener('seal:breakdown', hb); };
+    window.addEventListener('seal:ask', h); window.addEventListener('seal:breakdown', hb); return () => { window.removeEventListener('seal:open', ho); window.removeEventListener('storage', hs); window.removeEventListener('seal:ask', h); window.removeEventListener('seal:breakdown', hb); };
   }, []);
 
   // 重新生成：删掉这条回复和它前面那句话，再问一遍
@@ -806,9 +808,8 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     ${view === 'chat' && html`<button class=${'ibtn seal-histbtn ' + (threads.length ? '' : 'dim')} title="历史对话" onClick=${() => setView('history')}><${Icon} name="clock" size=${15} /></button>`}
     ${view === 'chat' && msgs.length > 0 && html`<button class="ibtn" title="新对话" onClick=${newThread}><${Icon} name="plus" size=${15} /></button>`}
     ${!standalone && mode !== 'full' && html`<button class="ibtn seal-big" title=${mode === 'big' ? '恢复浮窗' : '展开'} onClick=${() => setModeKeep(mode === 'big' ? '' : 'big')}><${Icon} name=${mode === 'big' ? 'minus' : 'maximize'} size=${15} /></button>`}
-    ${!standalone && (window.sealonote && window.sealonote.showAI ? html`<button class="ibtn seal-full" title="在单独的窗口里打开" onClick=${popOut}><${Icon} name="external" size=${15} /></button>`
-      : html`<button class="ibtn seal-full" title=${mode === 'full' ? '退出全屏' : '全屏'} onClick=${() => setModeKeep(mode === 'full' ? 'big' : 'full')}><${Icon} name=${mode === 'full' ? 'minus' : 'frame'} size=${15} /></button>`)}
-    ${!standalone && !(window.sealonote && window.sealonote.showAI) && html`<button class="ibtn" title="单独一个小窗口" onClick=${popOut}><${Icon} name="external" size=${15} /></button>`}
+    ${!standalone && html`<button class="ibtn seal-full" title=${mode === 'full' ? '退出全屏' : '全屏'} onClick=${() => setModeKeep(mode === 'full' ? 'big' : 'full')}><${Icon} name=${mode === 'full' ? 'minus' : 'frame'} size=${15} /></button>`}
+    ${!standalone && !window.sealonote && html`<button class="ibtn" title="单独一个小窗口" onClick=${popOut}><${Icon} name="external" size=${15} /></button>`}
     ${!standalone && html`<button class="ibtn" title="关闭" onClick=${() => setOpen(false)}><${Icon} name="x" size=${15} /></button>`}
     ${standalone && html`<${WinControls} cls="in-seal" />`}
     </div>

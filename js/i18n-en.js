@@ -705,7 +705,7 @@ export const DICT = {
 "周时间线": "Weekly timeline",
 "周焦点": "Weekly priorities",
 "周计划": "Weekly plan",
-"和汤圆聊聊（全屏）": "Chat with Tangyuan (full screen)",
+"和汤圆聊聊": "Chat with Tangyuan",
 "哪一天截止": "Due on which day",
 "哪个落后了、该补什么": "Which one is behind, and what to catch up on",
 "哪天回看": "Review on",
@@ -739,7 +739,6 @@ export const DICT = {
 "在主窗口的笔记里打开": "Open in Notes in the main window",
 "在侧边打开": "Open in side panel",
 "在列表里筛选": "Filter in list",
-"在单独的窗口里打开": "Open in a separate window",
 "在原时间里切开": "Split within the original time",
 "在原来的": "in the original",
 "在待办里筛选": "Filter in To-dos",
@@ -2823,5 +2822,4 @@ export const PATTERNS = {
 "计时中": "Timing",
 "琥珀色为想去": "Amber = wish list",
 "搜索（Ctrl+K）": "Search (Ctrl+K)",
-"和汤圆聊聊（单独的窗口）": "Chat with Tangyuan (separate window)"
 };
