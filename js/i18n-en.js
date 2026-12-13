@@ -2991,4 +2991,9 @@ export const PATTERNS = {
 "{0} / {1} 完成": "{0} / {1} done",
 "{0} 句": "{0} lines",
 "平均 {0} / 10": "Average {0} / 10",
+"类别": "Category",
+"选类别": "Category",
+"新类别…": "New category…",
+"新类别": "New category",
+"比如：家庭": "e.g. Family",
 };
