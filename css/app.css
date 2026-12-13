@@ -5539,6 +5539,25 @@ html[data-skin="xp"] .card>.card-h :is(.ibtn,.btn.sm,.more){border-radius:4px}
 html[data-skin="xp"] .bk-hero .ibtn{border-radius:9px}
 @media(max-width:720px){html[data-skin="xp"] .bk-hero .ibtn{border-radius:11px}} /* 手机上书卡 R 22，d 14 → 11 */
 
+/* 弹层里的嵌套圆角（规则同上：max(R − d, R/2)） */
+/* 菜单项：菜单 R 14，内间距 6 → 8 */
+.popmenu .pm{border-radius:8px}
+/* 日期 / 时间选择器：R 14，内间距 10 → 7（翻月按钮、时间输入框、分钟格、底部按钮） */
+.pop .pop-h .ibtn,.pop .pop-f .btn,.pop .time-in,.pop .time-m{border-radius:7px}
+/* 页面树行右侧的「+」：R = --r2，d 3.5 */
+.pt-row .pt-add{border-radius:max(calc(var(--r2) - 3.5px),calc(var(--r2)/2))}
+/* 看板列底部的「新建」行：R 14，d 8 → 7 */
+.bcol .pt-row.new{border-radius:7px}
+/* 汤圆输入框里上下文小标签的关闭键：R 7，d 3.5 → 3.5 */
+.sf-chip button{border-radius:3.5px}
+/* 便签右上角的按钮：便签 R 12 / 14 / 18，d 4 → R − 4（按钮 24px，最多 12） */
+.stk{--stk-r:12px}.stp2-wall .stk{--stk-r:14px}
+@media(max-width:720px){.stp2-wall .stk{--stk-r:18px}}
+.stk-b{border-radius:min(12px,calc(var(--stk-r) - 4px))}
+/* 汤圆大面板：左栏贴着面板左边两个角（R 22，d 0 → 22），栏顶按钮 d 12.5 → 11 */
+.seal-panel.big .seal-side{border-radius:22px 0 0 22px}
+.seal-panel.big .ss-top .ibtn{border-radius:11px}
+
 /* ---------- 动效手感（按 ui-animation 的检查项整理） ---------- */
 /* 可点的控件：去掉触屏上的双击缩放等待。上面拖拽类的 touch-action:none 优先级更高，不受影响 */
 a,button,select,summary,label,[role="button"]{touch-action:manipulation}
