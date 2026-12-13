@@ -2821,5 +2821,6 @@ export const PATTERNS = {
 "总览页每天轮换显示一条": "Home shows a different one each day",
 "设置城市": "Set city",
 "计时中": "Timing",
-"琥珀色为想去": "Amber = wish list"
+"琥珀色为想去": "Amber = wish list",
+"搜索（Ctrl+K）": "Search (Ctrl+K)"
 };
