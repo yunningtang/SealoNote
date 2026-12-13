@@ -3,6 +3,7 @@ import { useStore, upsert, remove, removeUndo } from '../store.js';
 import { Icon, IconBtn, Btn, Card, Modal, Field, Tag, Empty, Stars, TagInput, confirmDel, DateInput, Select } from '../ui.js';
 import { uid, todayStr, sortBy, fmtDate } from '../util.js';
 import { mountGlobe } from '../globe.js';
+import { mountMap } from '../map.js';
 import { ctxMenu } from '../ctx.js';
 import { linkedPage } from './notes.js';
 import { go } from '../nav.js';
@@ -92,14 +93,16 @@ export default function Explore({ route }) {
   const [planNew, setPlanNew] = useState(false); const [autoAsk, setAutoAsk] = useState(null); const [stop, setStop] = useState(null);
   const plan = planId && s.trips.find((t) => t.id === planId && t.kind === 'plan');
   const canvas = useRef();
+  const [view, setView] = useState(() => (localStorage.getItem('ytos.explore.view') === 'globe' ? 'globe' : 'map'));
   const globe = useRef();
   const trips = useMemo(() => sortBy(s.trips.filter((t) => t.kind !== 'plan' && (kind === 'all' || (t.kind || 'trip') === kind)), '-date'), [s.trips, kind]);
   const markers = useMemo(() => (plan ? planStops(plan) : s.trips.filter((t) => typeof t.lat === 'number' && typeof t.lng === 'number').map((t) => ({ id: t.id, lat: t.lat, lng: t.lng, label: t.place, kind: t.kind === 'plan' ? 'wish' : t.kind || 'trip' }))), [s.trips, plan]);
 
   useEffect(() => {
-    globe.current = mountGlobe(canvas.current, { markers, onSelect: (id) => { if (String(id).startsWith('stop:')) setStop(id); else { setSel(id); setTab('been'); } } });
+    globe.current = (view === 'globe' ? mountGlobe : mountMap)(canvas.current, { markers, onSelect: (id) => { if (String(id).startsWith('stop:')) setStop(id); else { setSel(id); setTab('been'); } } });
+    globe.current.select(plan ? stop : sel, false);
     return () => globe.current && globe.current.destroy();
-  }, []);
+  }, [view]);
   useEffect(() => { globe.current && globe.current.setMarkers(markers); }, [markers]);
   useEffect(() => { globe.current && globe.current.select(plan ? stop : sel); }, [sel, stop, !!plan]);
   const openPlan = (id) => { setStop(null); setSel(null); setPlanId(id); };
@@ -138,7 +141,7 @@ export default function Explore({ route }) {
           ${trips.length === 0 ? html`<${Empty} icon="pin" text="还没有足迹。" />` : html`<div class="trip-list">${trips.map((t) => t.kind === 'plan' ? html`<div class="trip" key=${t.id} onClick=${() => openPlan(t.id)} onContextMenu=${(e) => ctxMenu(e, [{ label: '打开行程', icon: 'calendar', onClick: () => openPlan(t.id) }, 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => removeUndo('trips', t.id, t.place) }], t.place)}>
             <div class="pinic" data-kind="plan"><${Icon} name="calendar" size=${14} /></div>
             <div class="ti"><b>${t.place}</b><small>${[t.where !== t.place && t.where, t.date && `${t.date}${t.end ? ' – ' + t.end : ''}`, `${daysOf(t).length} 天`].filter(Boolean).join(' · ')}</small></div>
-          </div>` : html`<div class=${'trip ' + (sel === t.id ? 'on' : '')} key=${t.id} ...${dragProps('trip', { id: t.id })} onClick=${() => setSel(t.id)} onContextMenu=${(e) => ctxMenu(e, [{ label: '在星球上查看', icon: 'globe', onClick: () => setSel(t.id) }, { label: hasPage(t) ? '打开游记' : '写游记', icon: 'note', onClick: () => tripPage(t) }, { label: '编辑', icon: 'edit', onClick: () => { setEditing(t); setModal(true); } }, 'sep', ...[['trip', '旅行'], ['live', '居住过'], ['wish', '想去']].map(([v, n]) => ({ label: n, icon: (t.kind || 'trip') === v ? 'check' : 'pin', onClick: () => upsert('trips', { id: t.id, kind: v }) })), 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => removeUndo('trips', t.id, t.title || t.place || t.url) }], t.place)}>
+          </div>` : html`<div class=${'trip ' + (sel === t.id ? 'on' : '')} key=${t.id} ...${dragProps('trip', { id: t.id })} onClick=${() => setSel(t.id)} onContextMenu=${(e) => ctxMenu(e, [{ label: '在地图上查看', icon: 'globe', onClick: () => setSel(t.id) }, { label: hasPage(t) ? '打开游记' : '写游记', icon: 'note', onClick: () => tripPage(t) }, { label: '编辑', icon: 'edit', onClick: () => { setEditing(t); setModal(true); } }, 'sep', ...[['trip', '旅行'], ['live', '居住过'], ['wish', '想去']].map(([v, n]) => ({ label: n, icon: (t.kind || 'trip') === v ? 'check' : 'pin', onClick: () => upsert('trips', { id: t.id, kind: v }) })), 'sep', { label: '删除', icon: 'trash', danger: true, onClick: () => removeUndo('trips', t.id, t.title || t.place || t.url) }], t.place)}>
             <div class="pinic" data-kind=${t.kind || 'trip'}><${Icon} name=${t.kind === 'wish' ? 'star' : t.kind === 'live' ? 'home' : 'pin'} size=${14} /></div>
             <div class="ti"><b>${t.place}</b><small>${t.region ? t.region + ' · ' : ''}${t.country} · ${t.date}</small>${t.note && html`<p>${t.note}</p>`}</div>
           </div>`)}</div>`}
@@ -147,16 +150,17 @@ export default function Explore({ route }) {
         </div>`}`}
     </div>
     <div class="ex-right">
-      <${Card} class="globe-card ex-globe" pad=${false}>
-          <canvas ref=${canvas}></canvas>
+      <${Card} class=${'globe-card ex-globe ' + (view === 'map' ? 'is-map' : '')} pad=${false}>
+          ${view === 'globe' ? html`<canvas key="g" ref=${canvas}></canvas>` : html`<div key="m" class="ex-map" ref=${canvas}></div>`}
           ${!plan && tab === 'been' && html`<div class="stat"><span><b>${countries.length}</b><small>国家 / 地区</small></span><span><b>${regions}</b><small>省 / 州</small></span><span><b>${s.trips.filter((t) => t.kind !== 'wish' && t.kind !== 'plan').length}</b><small>足迹</small></span></div>`}
           <div class="gbtns">
             <button class="gbtn" title="放大（滚轮 / 双击）" onClick=${() => globe.current.zoomBy(1.4)}><${Icon} name="plus" size=${14} /></button>
             <button class="gbtn" title="缩小" onClick=${() => globe.current.zoomBy(1 / 1.4)}><${Icon} name="minus" size=${14} /></button>
             <button class="gbtn" title="复位视角" onClick=${() => globe.current.reset()}><${Icon} name="target" size=${14} /></button>
-            <button class="gbtn" title="自动旋转" onClick=${() => globe.current.toggleAuto()}><${Icon} name="refresh" size=${14} /></button>
+            ${view === 'globe' && html`<button class="gbtn" title="自动旋转" onClick=${() => globe.current.toggleAuto()}><${Icon} name="refresh" size=${14} /></button>`}
+            <button class="gbtn" title=${view === 'map' ? '换成星球' : '换成地图'} onClick=${() => { const v = view === 'map' ? 'globe' : 'map'; localStorage.setItem('ytos.explore.view', v); setView(v); }}><${Icon} name=${view === 'map' ? 'globe' : 'pin'} size=${14} /></button>
           </div>
-          ${!plan && tab === 'been' && html`<div class="ov">琥珀色为想去</div>`}
+          ${!plan && tab === 'been' && view === 'globe' && html`<div class="ov">琥珀色为想去</div>`}
         <//>
     </div>
     <${PlanModal} open=${planNew} PlaceSearch=${PlaceSearch} onClose=${() => setPlanNew(false)} onCreate=${(p) => { setPlanNew(false); setAutoAsk(p.id); openPlan(p.id); }} />

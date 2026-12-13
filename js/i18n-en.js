@@ -2903,4 +2903,7 @@ export const PATTERNS = {
 "比如：两个人 2 万人民币": "e.g. ¥20,000 for two",
 "比如：不想太赶，喜欢吃，少走路": "e.g. Easy pace, good food, little walking",
 "{0} 人": "{0} people",
+"换成星球": "Switch to globe",
+"换成地图": "Switch to map",
+"在地图上查看": "Show on map",
 };

@@ -1,0 +1,76 @@
+// 探索页的平面地图（Leaflet + CARTO / OpenStreetMap 瓦片）。接口和 globe.js 的 mountGlobe 一样，
+// 这样探索页可以在「地图 / 星球」之间换。Leaflet 只在第一次用到时才加载。
+let loading;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve(window.L);
+  if (!loading) loading = new Promise((ok, bad) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/leaflet/leaflet.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'vendor/leaflet/leaflet.js'; js.onload = () => ok(window.L); js.onerror = () => { loading = null; bad(new Error('leaflet')); };
+    document.head.appendChild(js);
+  });
+  return loading;
+}
+const DAY_COLORS = ['#2f6fed', '#e0723a', '#2c9a6b', '#a45bd6', '#d24d7a', '#c79a1e', '#1f9bb5'];
+const KIND_COLORS = { wish: '#e39a2d', live: '#2c9a6b', trip: '#2f6fed' };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function mountMap(el, { markers = [], onSelect } = {}) {
+  let L, map, layer, tiles, dead = false, selected = null, sig = '';
+  const dark = () => document.documentElement.dataset.theme === 'dark';
+  const setTiles = () => {
+    if (tiles) tiles.remove();
+    tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark() ? 'dark_all' : 'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`, { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
+  };
+  const fit = (animate) => {
+    const pts = markers.map((m) => [m.lat, m.lng]);
+    if (!pts.length) map.setView([25, 105], 2, { animate });
+    else if (pts.length === 1) map.setView(pts[0], 9, { animate });
+    else map.fitBounds(pts, { padding: [48, 48], maxZoom: 12, animate });
+  };
+  const draw = () => {
+    if (!map) return;
+    layer.clearLayers();
+    const route = markers.filter((m, i) => String(m.id).startsWith('stop:') && !(i && markers[i - 1].lat === m.lat && markers[i - 1].lng === m.lng));
+    if (route.length > 1) L.polyline(route.map((m) => [m.lat, m.lng]), { color: dark() ? '#9db4d8' : '#3b4252', weight: 2, opacity: .7, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(layer);
+    let n = 0; const seen = new Set();
+    markers.forEach((m) => {
+      // 同一个地方排了好几项时只画一个点，不然数字叠在一起
+      const key = m.lat.toFixed(3) + ',' + m.lng.toFixed(3);
+      if (String(m.id).startsWith('stop:')) { if (seen.has(key) && m.id !== selected) return; seen.add(key); }
+      const isStop = String(m.id).startsWith('stop:');
+      const color = isStop ? DAY_COLORS[(m.day || 0) % DAY_COLORS.length] : KIND_COLORS[m.kind] || KIND_COLORS.trip;
+      const on = m.id === selected;
+      const icon = L.divIcon({ className: '', iconSize: [0, 0], html: isStop
+        ? `<span class="mk-pin${on ? ' on' : ''}" style="--c:${color}">${++n}</span>`
+        : `<span class="mk-dot${on ? ' on' : ''}" style="--c:${color}"></span>` });
+      const mk = L.marker([m.lat, m.lng], { icon, zIndexOffset: on ? 1000 : 0 }).addTo(layer);
+      if (m.label) mk.bindTooltip(esc(m.label), { direction: 'top', offset: [0, isStop ? -16 : -8], className: 'mk-tip' });
+      mk.on('click', () => onSelect && onSelect(m.id));
+    });
+    const s = markers.map((m) => m.id).join('|');
+    if (s !== sig) { const first = !sig; sig = s; fit(!first); }
+  };
+  const ro = new ResizeObserver(() => map && map.invalidateSize());
+  const mo = new MutationObserver(() => { if (map) { setTiles(); draw(); } });
+  loadLeaflet().then((lib) => {
+    if (dead) return;
+    L = lib;
+    map = L.map(el, { zoomControl: false, attributionControl: true, worldCopyJump: true, minZoom: 2, zoomSnap: .5 });
+    map.attributionControl.setPrefix(false);
+    layer = L.layerGroup().addTo(map);
+    setTiles(); sig = ''; map.setView([25, 105], 2); draw();
+    ro.observe(el); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }).catch(() => { el.classList.add('map-fail'); });
+  return {
+    setMarkers(m) { markers = m; draw(); },
+    select(id, fly = true) {
+      selected = id; draw();
+      const m = markers.find((x) => x.id === id);
+      if (m && map && fly) map.flyTo([m.lat, m.lng], Math.max(map.getZoom(), String(id).startsWith('stop:') ? 11 : 6), { duration: .6 });
+    },
+    toggleAuto() { return false; },
+    zoomBy(f) { if (map) (f > 1 ? map.zoomIn() : map.zoomOut()); },
+    reset() { if (map) fit(true); },
+    destroy() { dead = true; ro.disconnect(); mo.disconnect(); if (map) { map.remove(); map = null; } },
+  };
+}
