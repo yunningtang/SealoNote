@@ -156,7 +156,7 @@ function applyTheme(t, skin, fx, glow, accent) {
   if (accent !== undefined) document.documentElement.dataset.accent = accent || 'none';
   // 搁浅、方舟用的窄体字：选了这两个风格才去加载
   if ((skin === 'strand' || skin === 'ark') && !document.getElementById('font-strand')) { const l = document.createElement('link'); l.id = 'font-strand'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap'; document.head.appendChild(l); }
-  if (skin !== undefined) document.documentElement.dataset.skin = HIDDEN_SKINS.has(skin) ? 'glass' : (skin === 'win95' ? 'xp' : skin === 'aqua' ? 'liquid' : skin) || 'notion';
+  if (skin !== undefined) { document.documentElement.dataset.skin = HIDDEN_SKINS.has(skin) || skin === 'moss' ? 'glass' : (skin === 'win95' ? 'xp' : skin === 'aqua' ? 'liquid' : skin) || 'notion'; document.documentElement.dataset.tone = skin === 'moss' ? 'moss' : ''; } // 松绿 = 暖白的版式 + 一套绿色
 }
 
 function App() {
