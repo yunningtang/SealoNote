@@ -2998,4 +2998,7 @@ export const PATTERNS = {
 "比如：家庭": "e.g. Family",
   '松绿': 'Moss',
   '森林': 'Forest',
+  "开始计时": "Start timer",
+  "这一轮先到这，记下来，再换一种计时？": "End this round, log it, and switch timer mode?",
+  "结束并记录": "End and log",
 };

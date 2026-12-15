@@ -287,7 +287,7 @@ export default function Pet({ preview = false, bare = false }) {
   // ---- 点一下汤圆：蹦一下，说一句有用的（番茄钟还剩多久 / 今天下一件事 / 打个招呼）
   const poke = () => {
     setHop((h) => h + 1); flap();
-    if (st.phase !== 'idle') { say(st.paused ? '番茄钟暂停着，点上面的计时继续' : `还有 ${pomo.fmt(pomo.remaining())}，加油`); return; }
+    if (st.phase !== 'idle') { say(st.paused ? '番茄钟暂停着，点上面的计时继续' : (pomo.isUp() ? `已经 ${pomo.text()} 了，加油` : `还有 ${pomo.fmt(pomo.remaining())}，加油`)); return; }
     const today = new Date(); const d = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const next = (s.todos || []).filter((t) => !t.done && t.due && t.due <= d).sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2) || String(a.time || '99').localeCompare(String(b.time || '99')))[0];
     say(next ? `下一件：${next.title.slice(0, 18)}${next.time ? ' · ' + next.time : ''}` : ['今天的事都做完啦', '我在这儿陪你', '要不要专注一会儿？'][Math.floor(Math.random() * 3)]);
@@ -355,7 +355,7 @@ export default function Pet({ preview = false, bare = false }) {
   </div>`;
   const timer = pomoOn && html`<button type="button" class=${'pet-chip pet-timer ' + st.phase + (st.paused ? ' paused' : '')} title=${st.paused ? '点一下继续' : '点一下暂停'} onClick=${(e) => { e.stopPropagation(); st.paused ? pomo.resume() : pomo.pause(); }}>
     <svg viewBox="0 0 22 22" width="19" height="19" aria-hidden="true"><circle cx="11" cy="11" r="9" class="tr" /><circle cx="11" cy="11" r="9" class="fg" style=${`stroke-dasharray:${C};stroke-dashoffset:${C * (1 - frac)}`} /></svg>
-    <b>${pomo.fmt(remain)}</b><small>${st.paused ? '暂停' : st.phase === 'break' ? '休息' : '专注'}</small></button>`;
+    <b>${pomo.text()}</b><small>${st.paused ? '暂停' : st.phase === 'break' ? '休息' : '专注'}</small></button>`;
   // 头顶这一格：鼠标在汤圆身上时是一排按钮，不然是计时 / 说的话
   // 刚说了话就先显示那句话（点了汤圆要看到它回答），说完了鼠标还在上面才换成按钮
   const top = msg ? html`<div class="pet-bubble">${msg}</div>` : hover && !panel ? bar : timer || html`<div class="pet-slot"></div>`;

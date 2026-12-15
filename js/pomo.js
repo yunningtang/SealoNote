@@ -20,6 +20,7 @@ export function remaining() {
 }
 // 这一段一共多少秒（长休息、「先做 2 分钟」都算在内）；沙漏和进度条按它算比例
 export function total() {
+  if (st.phase === 'work' && st.up) return UP_MAX * 60;
   if (st.phase === 'break') return (st.breakKind === 'long' ? st.longLen || 15 : st.breakLen) * 60;
   return st.workLen * 60;
 }
@@ -28,6 +29,17 @@ export function remainMs() {
   if (st.phase === 'idle') return st.workLen * 60000;
   if (st.paused) return st.remain * 1000;
   return Math.max(0, st.endsAt - Date.now());
+}
+// 正计时：不设时长，从 0 往上数，自己点「完成并记录」；最长数到 UP_MAX 分钟就自动记下来（防止忘了关）
+export const UP_MAX = 360;
+export const isUp = () => st.phase === 'work' && !!st.up;
+export function elapsed() { return isUp() ? Math.max(0, UP_MAX * 60 - remaining()) : 0; }
+export function elapsedMs() { return isUp() ? Math.max(0, UP_MAX * 60000 - remainMs()) : 0; }
+// 画面上该显示的时间：倒计时显示还剩多少，正计时显示已经过了多久（满一小时后带上小时）
+export function text() {
+  if (!isUp()) return fmt(remaining());
+  const e = elapsed(), h = Math.floor(e / 3600), p = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${p(Math.floor(e / 60) % 60)}:${p(e % 60)}` : fmt(e);
 }
 export const LONG_EVERY = 4; // 每 4 轮专注后是一次长休息
 export function fmt(sec) { const m = Math.floor(sec / 60), s = sec % 60; return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
@@ -73,11 +85,11 @@ function schedule() {
   if (st.phase === 'idle' || st.paused) return;
   timer = setInterval(() => { if (remaining() <= 0) finish(); else emit(); }, 1000);
 }
-export function start({ label, todoId, stepId, workLen, breakLen, goal, once } = {}) {
+export function start({ label, todoId, stepId, workLen, breakLen, goal, once, up } = {}) {
   if (once) { st.restoreLen = st.restoreLen || st.workLen; st.workLen = once; } else if (workLen) st.workLen = workLen; if (breakLen) st.breakLen = breakLen;
   if (goal !== undefined) st.goal = goal;
   st.review = null;
-  st = { ...st, phase: 'work', label: label ?? st.label, todoId: todoId ?? st.todoId, stepId: stepId || '', startedAt: Date.now(), endsAt: Date.now() + st.workLen * 60000, paused: false, pausedMs: 0, pausedAt: 0 };
+  st = { ...st, phase: 'work', label: label ?? st.label, todoId: todoId ?? st.todoId, stepId: stepId || '', up: !!up, startedAt: Date.now(), endsAt: Date.now() + (up ? UP_MAX : st.workLen) * 60000, paused: false, pausedMs: 0, pausedAt: 0 };
   try { if (Notification.permission === 'default') Notification.requestPermission(); } catch {}
   save(); emit(); schedule();
 }

@@ -42,7 +42,7 @@ export default function Focus({ route }) {
   const all = s.sessions || [];
   const sessions = useMemo(() => sortBy(all.filter((b) => b.date === today), 'start'), [all]);
   const mins = sessions.reduce((n, b) => n + (b.mins || 0), 0);
-  useEffect(() => { document.title = st.phase === 'idle' ? '专注 · SealoNote' : lsGet('ytos.focus.hideTime', '') === '1' ? `${st.phase === 'break' ? '休息中' : st.label || '专注中'} · SealoNote` : `${pomo.fmt(rem)} · ${st.phase === 'break' ? '休息' : st.label || '专注'}`; return () => { document.title = 'SealoNote'; }; }, [rem, st.phase]);
+  useEffect(() => { document.title = st.phase === 'idle' ? '专注 · SealoNote' : lsGet('ytos.focus.hideTime', '') === '1' ? `${st.phase === 'break' ? '休息中' : st.label || '专注中'} · SealoNote` : `${pomo.text()} · ${st.phase === 'break' ? '休息' : st.label || '专注'}`; return () => { document.title = 'SealoNote'; }; }, [rem, st.phase]);
   const focusedOn = useMemo(() => { const m = new Map(); sessions.forEach((b) => { if (b.todo) m.set(b.todo, (m.get(b.todo) || 0) + (b.mins || 0)); }); return m; }, [sessions]);
   const sessMenu = (e, b) => ctxMenu(e, [
     { label: b.note ? '编辑备注' : '添加备注', icon: 'edit', onClick: async () => { const v = await askPrompt('这一段做了什么、感觉如何？', b.note || '', { title: '备注' }); if (v != null) upsert('sessions', { id: b.id, note: v.trim(), updated: nowISO() }); } },
@@ -119,9 +119,10 @@ function GoalRow({ mins, goal }) {
   </div>`;
 }
 /* ---------- 沙漏计时：专注页的主角。点沙漏开始 / 暂停 / 继续，数字可以收起来 ---------- */
-const MODES = [['work', '专注'], ['short', '短休息'], ['long', '长休息']];
+const MODES = [['work', '专注'], ['up', '正计时'], ['short', '短休息'], ['long', '长休息']];
 const MODE_LENS = { work: [15, 25, 45, 50], short: [3, 5, 10], long: [15, 20, 30] };
-const sandFrac = () => (pomo.get().phase === 'idle' ? 0 : pomo.remainMs() / (pomo.total() * 1000));
+// 正计时没有终点：沙漏按一小时一漏来走
+const sandFrac = () => (pomo.get().phase === 'idle' ? 0 : pomo.isUp() ? 1 - (pomo.elapsedMs() % 3600000) / 3600000 : pomo.remainMs() / (pomo.total() * 1000));
 // 检查点：一轮结束后问两句，写回这件事；计时结束 ≠ 任务完成。写到一半离开页面也不丢
 function Checkpoint({ rv }) {
   const s = useStore();
@@ -150,22 +151,26 @@ function Checkpoint({ rv }) {
 export function SandTimer({ initialTodo = '' }) {
   const s = useStore();
   const pst = usePomo();
-  const [pick, setPick] = useState('work');
+  const [pick, setPick] = useState(() => (pomo.get().up ? 'up' : 'work'));
   const [hide, setHide] = useState(() => lsGet('ytos.focus.hideTime', '') === '1');
   useEffect(() => { if (initialTodo) { const t = s.todos.find((x) => x.id === initialTodo); if (t) { pomo.setLabel(t.title, t.id); pomo.setGoal((nextStep(t) || {}).title || ''); } } }, [initialTodo]);
   const idle = pst.phase === 'idle';
-  const mode = idle ? pick : pst.phase === 'work' ? 'work' : pst.breakKind === 'long' ? 'long' : 'short';
-  const len = mode === 'work' ? pst.workLen : mode === 'short' ? pst.breakLen : pst.longLen || 15;
+  const mode = idle ? pick : pst.phase === 'work' ? (pst.up ? 'up' : 'work') : pst.breakKind === 'long' ? 'long' : 'short';
+  const up = mode === 'up', isWork = mode === 'work' || up;
+  const len = isWork ? pst.workLen : mode === 'short' ? pst.breakLen : pst.longLen || 15;
   const setLen = (n) => (mode === 'work' ? pomo.setLens(n, pst.breakLen) : mode === 'short' ? pomo.setLens(pst.workLen, n) : pomo.setLong(n));
   const custom = async () => { const max = mode === 'work' ? 180 : 60; const v = parseInt(await askPrompt(`几分钟？（1–${max}）`, String(len), { title: MODES.find((m) => m[0] === mode)[1] + '时长' }), 10); if (v >= 1 && v <= max) setLen(v); };
   const rem = idle ? len * 60 : pomo.remaining();
-  const begin = (once) => (mode === 'work' ? pomo.start({ label: (pst.label || '').trim(), todoId: pst.todoId, goal: (pst.goal || '').trim(), ...(once ? { once } : {}) }) : pomo.startBreak(mode));
+  const shown = up ? (idle ? '00:00' : pomo.text()) : pomo.fmt(rem);
+  const begin = (once) => (isWork ? pomo.start({ label: (pst.label || '').trim(), todoId: pst.todoId, goal: (pst.goal || '').trim(), ...(up ? { up: true } : once ? { once } : {}) }) : pomo.startBreak(mode));
   const tap = () => (idle ? begin() : pst.paused ? pomo.resume() : pomo.pause());
   // 模式随时能换：休息中点「专注」就结束休息；专注中点休息要先问一句，这一轮会记下来
   const switchMode = async (k) => {
     if (k === mode) return;
     if (idle) { setPick(k); return; }
-    if (pst.phase === 'break') { if (k === 'work') { pomo.stop(false); setPick('work'); } else pomo.startBreak(k); return; }
+    const toWork = k === 'work' || k === 'up';
+    if (pst.phase === 'break') { if (toWork) { pomo.stop(false); setPick(k); } else pomo.startBreak(k); return; }
+    if (toWork) { if (!(await askConfirm('这一轮先到这，记下来，再换一种计时？', { title: '切到' + MODES.find((m) => m[0] === k)[1], ok: '结束并记录', danger: false }))) return; pomo.stop(true); pomo.skip(); setPick(k); return; }
     if (!(await askConfirm('这一轮专注先到这，记下来，然后开始休息？', { title: '切到' + MODES.find((m) => m[0] === k)[1], ok: '结束并休息', danger: false }))) return;
     pomo.stop(true); pomo.startBreak(k);
   };
@@ -173,7 +178,7 @@ export function SandTimer({ initialTodo = '' }) {
   const task = pst.todoId ? s.todos.find((t) => t.id === pst.todoId) : null;
   const rv = pst.review;
   const name = MODES.find((m) => m[0] === mode)[1];
-  const state = idle ? '' : pst.paused ? '已暂停' : pst.phase === 'work' ? '专注中' : name;
+  const state = idle ? '' : pst.paused ? '已暂停' : up ? '计时中' : pst.phase === 'work' ? '专注中' : name;
   const round = (pst.count || 0) % pomo.LONG_EVERY;
   const color = SAND_COLORS[s.settings.sandColor] ? s.settings.sandColor : 'sand';
   const setColor = (v) => update((d) => { d.settings.sandColor = v; });
@@ -181,25 +186,25 @@ export function SandTimer({ initialTodo = '' }) {
   return html`<section class=${'sand ' + pst.phase + ' m-' + mode + (pst.paused ? ' paused' : '')}>
     <div class="sd-modes" role="tablist" aria-label="计时模式">${MODES.map(([k, l]) => html`<button key=${k} type="button" role="tab" aria-selected=${mode === k} class=${mode === k ? 'on' : ''} onClick=${() => switchMode(k)}>${l}</button>`)}</div>
     <button type="button" class="sd-glass" onClick=${tap} onContextMenu=${colorMenu} aria-label=${idle ? '翻转沙漏，开始' + name : pst.paused ? '继续' : '暂停'} title=${idle ? '点一下，翻转沙漏开始' : pst.paused ? '点一下继续' : '点一下暂停'}>
-      <${Hourglass} getFrac=${sandFrac} running=${!idle && !pst.paused} tone=${mode === 'work' ? 'work' : 'break'} runKey=${idle ? '' : pst.phase + ':' + pst.startedAt} color=${color} />
+      <${Hourglass} getFrac=${sandFrac} running=${!idle && !pst.paused} tone=${isWork ? 'work' : 'break'} runKey=${idle ? '' : pst.phase + ':' + pst.startedAt} color=${color} />
     </button>
     <div class="sd-read">
       ${hide ? html`<button type="button" class="sd-show" onClick=${toggle}><${Icon} name="eye" size=${13} /> 显示时间</button>`
-        : html`<button type="button" class="sd-time" title="点一下收起数字，只看沙子" aria-label=${'剩余 ' + pomo.fmt(rem) + '，点一下隐藏'} onClick=${toggle}>${pomo.fmt(rem)}</button>`}
-      ${state && html`<div class="sd-state" aria-live="polite">${state}${!hide && !pst.paused && html`<${Span} rem=${rem} />`}</div>`}
-      ${mode === 'work' && (pst.label || '').trim() && (!idle || task) && html`<div class="sd-task">${pst.label}${pst.goal && html`<small>这轮：${pst.goal}</small>`}</div>`}
+        : html`<button type="button" class="sd-time" title="点一下收起数字，只看沙子" aria-label=${(up ? '已经 ' : '剩余 ') + shown + '，点一下隐藏'} onClick=${toggle}>${shown}</button>`}
+      ${state && html`<div class="sd-state" aria-live="polite">${state}${!hide && !pst.paused && !up && html`<${Span} rem=${rem} />`}</div>`}
+      ${isWork && (pst.label || '').trim() && (!idle || task) && html`<div class="sd-task">${pst.label}${pst.goal && html`<small>这轮：${pst.goal}</small>`}</div>`}
       <div class="sd-dots" title=${`每 ${pomo.LONG_EVERY} 轮专注后是一次长休息`}>${Array.from({ length: pomo.LONG_EVERY }, (_, i) => html`<i key=${i} class=${i < round ? 'on' : ''}></i>`)}</div>
     </div>
     ${rv ? html`<${Checkpoint} rv=${rv} key=${rv.sid} />${!idle && html`<button type="button" class="cp-skip" onClick=${() => pomo.stop(false)}>取消休息</button>`}` : idle ? html`
-      ${mode === 'work' && html`<div class="tt-prep sd-prep">
+      ${isWork && html`<div class="tt-prep sd-prep">
         ${task ? html`<div class="tp-task"><span class="tp-k">现在做</span><b>${task.title}</b><button type="button" class="ibtn" title="不绑定待办" onClick=${() => { pomo.setLabel('', ''); pomo.setGoal(''); }}><${Icon} name="x" size=${13} /></button></div>`
         : html`<input class="tt-label" type="text" value=${pst.label || ''} placeholder="这一轮推进什么？" onInput=${(e) => pomo.setLabel(e.target.value, '')} onKeyDown=${(e) => { if (e.key === 'Enter') begin(); }} />`}
         <input class="tt-label tt-goal" type="text" value=${pst.goal || ''} placeholder="这轮最小目标（可选）" onInput=${(e) => pomo.setGoal(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') begin(); }} />
       </div>`}
-      <div class="sd-lens" role="group" aria-label=${name + '时长'}>${MODE_LENS[mode].map((n) => html`<button key=${n} type="button" class=${len === n ? 'on' : ''} onClick=${() => setLen(n)}>${n} 分</button>`)}<button type="button" class=${MODE_LENS[mode].includes(len) ? '' : 'on'} onClick=${custom}>${MODE_LENS[mode].includes(len) ? '自定义' : len + ' 分 · 改'}</button></div>
+      ${!up && html`<div class="sd-lens" role="group" aria-label=${name + '时长'}>${MODE_LENS[mode].map((n) => html`<button key=${n} type="button" class=${len === n ? 'on' : ''} onClick=${() => setLen(n)}>${n} 分</button>`)}<button type="button" class=${MODE_LENS[mode].includes(len) ? '' : 'on'} onClick=${custom}>${MODE_LENS[mode].includes(len) ? '自定义' : len + ' 分 · 改'}</button></div>`}
       <div class="sd-colors" role="group" aria-label="沙子颜色">${Object.entries(SAND_COLORS).map(([k, c]) => html`<button key=${k} type="button" class=${color === k ? 'on' : ''} title=${'沙子颜色：' + c.name} aria-label=${'沙子颜色：' + c.name} aria-pressed=${color === k} style=${`--c:${c.dot}`} onClick=${() => setColor(k)}></button>`)}</div>
       <div class="sd-acts">
-        <button type="button" class="sd-btn main" onClick=${() => begin()}>${mode === 'work' ? '开始专注' : '开始休息'}</button>
+        <button type="button" class="sd-btn main" onClick=${() => begin()}>${up ? '开始计时' : mode === 'work' ? '开始专注' : '开始休息'}</button>
         ${mode === 'work' && html`<button type="button" class="sd-btn" title="不想开始的时候，先只做 2 分钟；到点可以停，也可以接着做" onClick=${() => begin(2)}>先做 2 分钟</button>`}
       </div>`
     : html`<div class="sd-acts">
@@ -233,7 +238,7 @@ export function PomoCard({ full = false, initialTodo = '' }) {
   const rv = pst.review;
   const rvTodo = rv && rv.todoId ? s.todos.find((t) => t.id === rv.todoId) : null; const rvStep = rvTodo && rv.stepId ? stepsOf(rvTodo).find((x) => x.id === rv.stepId) : null;
   const sub = pst.phase === 'idle' ? html`${pst.workLen} 分钟<${Span} rem=${rem} />${full ? html`<button type="button" class="tt-break" title="休息时长" onClick=${breakMenu}><i>·</i>休息 ${pst.breakLen} 分</button>` : ''}`
-    : pst.phase === 'break' ? html`休息一下<${Span} rem=${rem} />` : html`${pst.paused ? '已暂停' : '专注中'}<${Span} rem=${rem} />`;
+    : pst.phase === 'break' ? html`休息一下<${Span} rem=${rem} />` : html`${pst.paused ? '已暂停' : pomo.isUp() ? '正计时' : '专注中'}${!pomo.isUp() && html`<${Span} rem=${rem} />`}`;
   const save = (after) => { pomo.checkpoint({ note, next, done: after === 'done', stepDone: after === 'step' }); if (after === 'again') { pomo.skip(); setTimeout(() => pomo.start({ label: rv.label, todoId: rv.todoId, goal: next.trim() }), 0); } };
   // ---- 检查点：一轮结束后问两句，写回这件事；计时结束 ≠ 任务完成 ----
   const review = rv && full && html`<div class="tt-info tt-cp">
@@ -264,7 +269,7 @@ export function PomoCard({ full = false, initialTodo = '' }) {
       </button>
       ${review || html`<div class="tt-info">
         ${full && pst.phase !== 'idle' && html`<div class="tt-now">${pst.phase === 'break' ? '休息' : (pst.label || '专注')}${pst.phase === 'work' && pst.goal && html`<small>这轮：${pst.goal}</small>`}</div>`}
-        <div class="tt-time">${pomo.fmt(rem)}</div>
+        <div class="tt-time">${pomo.text()}</div>
         <div class="tt-sub">${sub}</div>
         ${!full && rv && html`<a class="tt-cp-link" href="#/focus">记下这一轮 →</a>`}
         ${pst.phase === 'idle' ? html`
@@ -371,7 +376,7 @@ export function MiniPomo() {
     { label: '取消这一轮', icon: 'x', danger: true, onClick: () => pomo.stop(false) },
   ], st.label || '专注');
   return html`<a class=${'mini-pomo ' + st.phase + (st.paused ? ' paused' : '')} href="#/focus" title="打开专注 · 右键可取消" onContextMenu=${menu}>
-    <span class="mp-time">${pomo.fmt(rem)}</span>
+    <span class="mp-time">${pomo.text()}</span>
     <span class="mp-label nl">${st.phase === 'break' ? '休息中' : st.label || '专注中'}</span>
     <button class="ibtn nl" onClick=${(e) => { e.preventDefault(); st.paused ? pomo.resume() : pomo.pause(); }} title=${st.paused ? '继续' : '暂停'}><${Icon} name=${st.paused ? 'play' : 'pause'} size=${13} /></button>
   </a>`;

@@ -138,7 +138,7 @@ export function NowCard() {
   const brk = st.phase === 'break';
   return html`<div class=${'now-card ' + st.phase + (st.paused ? ' paused' : '')}>
     <div class="nc-row">
-      <b class="nc-time">${pomo.fmt(rem)}</b>
+      <b class="nc-time">${pomo.text()}</b>
       <div class="nc-tx"><span class="nc-k">${brk ? '休息' : st.paused ? '暂停中' : '正在做'}</span><span class="nc-t">${brk ? '起来走走，喝口水' : st.label || '专注'}</span></div>
       <div class="nc-acts">
         ${!brk && html`<button type="button" class="nc-main" title=${st.paused ? '继续' : '暂停'} aria-label=${st.paused ? '继续' : '暂停'} onClick=${() => (st.paused ? pomo.resume() : pomo.pause())}><${Icon} name=${st.paused ? 'play' : 'pause'} size=${12} /></button>`}
@@ -155,7 +155,7 @@ export function PomoPill({ onOpen }) {
   const rem = pomo.remaining(); const total = pomo.total(); const f = total ? Math.min(1, Math.max(0, 1 - rem / total)) : 0; const C = 2 * Math.PI * 5.5;
   return html`<button type="button" class=${'pomo-pill ' + st.phase + (st.paused ? ' paused' : '')} title=${`${st.phase === 'break' ? '休息中' : st.paused ? '暂停中' : '正在专注'}：${st.label || '专注'}（点开看）`} onClick=${onOpen}>
     <svg class="pp-ring" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" class="pp-tr" /><circle cx="7" cy="7" r="5.5" class="pp-fg" style=${`stroke-dasharray:${C};stroke-dashoffset:${C * (1 - f)}`} />${st.paused && html`<path d="M5.6 5v4M8.4 5v4" class="pp-pz" />`}</svg>
-    <span>${pomo.fmt(rem)}</span>
+    <span>${pomo.text()}</span>
   </button>`;
 }
 
