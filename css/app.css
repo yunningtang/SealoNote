@@ -6105,3 +6105,4 @@ html[data-tone="moss"] .btn.primary,html[data-tone="moss"] .bw-cta,html[data-ton
 html[data-tone="moss"][data-theme="dark"] .btn.primary,html[data-tone="moss"][data-theme="dark"] .bw-cta,html[data-tone="moss"][data-theme="dark"] .sugg:first-child .sugg-go,html[data-tone="moss"][data-theme="dark"] .btn.tv-dark,html[data-tone="moss"][data-theme="dark"] .tv-send{background:linear-gradient(165deg,#7fcaa0,#58a97d);color:#0c2117;box-shadow:none}
 html[data-tone="moss"][data-skin="glass"] .mc-d.today,html[data-tone="moss"][data-skin="glass"][data-theme="dark"] .mc-d.today{background:var(--blue);color:var(--on-ac)}
 html[data-tone="moss"][data-skin="glass"] .sx-sw.on{background:var(--blue)}
+.side-ai{width:auto;align-self:flex-start;border-radius:999px;padding:6px}
