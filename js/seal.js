@@ -21,7 +21,7 @@ import { go, toast } from './nav.js';
 import { REASONS as STUCK_REASONS, getHelp, feedback as stuckFeedback, addSteps as stuckAddSteps, toStress } from './views/stuck.js';
 import { loadThree, buildSeal } from './seal3d.js';
 import { WinControls } from './winctl.js';
-import { scheduleTodo } from './schedule.js';
+import { scheduleTodo, dayHours } from './schedule.js';
 export { loadThree, buildSeal };
 
 const S = 88, M = 18; // fab size / margin
@@ -131,13 +131,14 @@ function buildContext(s, draft, page) {
     today, weekday: WEEKDAY_SUN[now.getDay()], now: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
     notebooks: s.notebooks.map((b) => b.name), kinds: allKinds().map((k) => k.name),
     tags: Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k]) => k),
-    todos: s.todos.filter((t) => !t.done && (!t.due || t.due <= addDays(today, 14))).sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : 1).slice(0, 30).map((t) => ({ id: t.id, title: t.title, due: t.due || '', time: t.time || '' })),
+    todos: s.todos.filter((t) => !t.done && (!t.due || t.due <= addDays(today, 14))).sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : 1).slice(0, 30).map((t) => { const st = stepsOf(t).filter((x) => !x.done); const mins = st.length ? st.reduce((n, x) => n + clampMin(x.minutes), 0) : t.focusLen ? clampMin(t.focusLen) : 0; return { id: t.id, title: t.title, due: t.due || '', time: t.time || '', priority: t.priority ?? 2, mins, planned: s.blocks.some((b) => b.todoId === t.id && b.date >= today) }; }),
     goals: (s.goals[monthKey()] || []).map((g) => g.title),
     focus: (s.weeks[weekKey()] || {}).focus || '',
     calendar: calendarText(),
     who: s.profile && s.profile.name || '',
     page: page ? page.text : '',
-    schedule: [0, 1].map((i) => { const d = addDays(today, i); const bl = s.blocks.filter((b) => b.date === d && !b.pomo).sort((a, b) => (a.start < b.start ? -1 : 1)); return `${i ? '明天' : '今天'}（${d}）：${bl.map((b) => `${b.start}–${b.end} ${b.title || ''}`).join('，') || '空'}`; }).join('\n'),
+    hours: dayHours(s).text,
+    schedule: [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = addDays(today, i); const bl = s.blocks.filter((b) => b.date === d && !b.pomo).sort((a, b) => (a.start < b.start ? -1 : 1)); return `${i === 0 ? '今天' : i === 1 ? '明天' : WEEKDAY_SUN[parseDate(d).getDay()]}（${d}）：${bl.map((b) => `${b.start}–${b.end} ${b.title || ''}`).join('，') || '空'}`; }).join('\n'),
     draft: (draft || []).map((it) => ({ id: it.id, kind: it.kind, title: it.title, date: it.date, time: it.time, start: it.start, end: it.end, priority: it.priority, tags: it.tags })),
   };
 }
@@ -539,7 +540,7 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
   };
   const RZ = ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'];
-  const push = (m) => setMsgs((list) => [...list, { id: uid(), ...m }]);
+  const push = (m) => { const id = uid(); setMsgs((list) => [...list, { id, ...m }]); return id; };
   // 前额叶：把一条大待办拆成步骤。拆出来的步骤写进这条待办的关联页面，作为可勾选的待办块
   // 拆解的来源：待办（默认）/ 月度目标 / 书 / 时间块 / 笔记里的一段。拆完的结果挂回来源上
   // 「本周」：周末才拆的话剩不了几天，顺延到下周日
@@ -706,7 +707,11 @@ export function Seal({ ghost = false, standalone = false } = {}) {
       reply = items.length ? (login && login.user ? '还没接上 AI，我按本地语法理解的：' : '登录后我才能用 AI 拆解，现在先按本地语法：') : '我没听懂要记什么。试试「明天 14:00 开会」这样说？';
     }
     setBusy(false);
-    push({ who: 'bot', text: reply || (items.length ? '拆好了，确认一下？' : '收到。'), items, via, intent, ask: via === 'fallback' ? text : '' });
+    // 说得清楚的直接记下（能撤销）；汤圆替你猜了日期 / 结束时间的、要改已有待办的、帮你排的方案，还是先给你看一眼
+    const sure = via !== 'local' && via !== 'fallback' && intent === 'capture' && items.length > 0 && get().settings.sealAuto !== false
+      && items.every((it) => !it.upd && !it.todoRef && !(it.inferred || []).some((k) => k === 'end' || k === 'date'));
+    const mid = push({ who: 'bot', text: reply || (items.length ? (sure ? '记下了。' : '拆好了，确认一下？') : '收到。'), items, via, intent, ask: via === 'fallback' ? text : '' });
+    if (sure) save({ id: mid, items });
     if (!openRef.current) setBadge((b) => b + 1);
     api.current.happy && api.current.happy(1.2);
   };

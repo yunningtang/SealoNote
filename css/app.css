@@ -6106,3 +6106,4 @@ html[data-tone="moss"][data-theme="dark"] .btn.primary,html[data-tone="moss"][da
 html[data-tone="moss"][data-skin="glass"] .mc-d.today,html[data-tone="moss"][data-skin="glass"][data-theme="dark"] .mc-d.today{background:var(--blue);color:var(--on-ac)}
 html[data-tone="moss"][data-skin="glass"] .sx-sw.on{background:var(--blue)}
 .side-ai{width:auto;align-self:flex-start;border-radius:999px;padding:6px}
+.sx-hours{display:inline-flex;align-items:center;gap:6px}.sx-hours .sx-input{width:auto;min-width:0}.sx-hours i{font-style:normal;color:var(--text-4)}

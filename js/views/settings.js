@@ -306,6 +306,10 @@ export default function Settings() {
       <//>
     <//>`,
     seal: () => html`<${Page} title="汤圆">
+      <${Group} title="排日程">
+        <${Row} icon="clock" label="可以排事情的时间" hint="一键排好和汤圆帮你排的时候，只排在这段时间里"><span class="sx-hours"><input type="time" class="sx-input" aria-label="最早" value=${s.settings.dayStart || '09:00'} onChange=${(e) => update((d) => { d.settings.dayStart = e.target.value || '09:00'; })} /><i>–</i><input type="time" class="sx-input" aria-label="最晚" value=${s.settings.dayEnd || '22:00'} onChange=${(e) => update((d) => { d.settings.dayEnd = e.target.value || '22:00'; })} /></span><//>
+        <${Row} icon="check" label="说清楚的直接记下" hint="不用再点保存，随时能撤销；汤圆替你猜了时间的还是会先问"><${Switch} label="说清楚的直接记下" on=${s.settings.sealAuto !== false} onChange=${(v) => update((d) => { d.settings.sealAuto = v; })} /><//>
+      <//>
       <${Group} title="窗口里的汤圆">
         <${Row} icon="eye" label="显示汤圆"><${Switch} label="显示汤圆" on=${s.settings.seal !== false} onChange=${(v) => update((d) => { d.settings.seal = v; })} /><//>
         <${Row} icon="right" label="闲时贴边" hint="没人理时缩到屏幕边"><${Switch} label="闲时贴边" on=${s.settings.sealTuck !== false} onChange=${(v) => update((d) => { d.settings.sealTuck = v; })} /><//>

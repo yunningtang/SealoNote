@@ -83,7 +83,8 @@ todo 还是 goal 看时间尺度：几天内做完的是 todo，一个月持续�
 12. reply 不复述对方原话（界面上已经显示了）；说整理出了什么、哪里值得看一眼（「组会我按 14:00 开始排了，没说多久」）。
 13. context 里有「对方正在看的页面」时，「这页」「这本书」「这个」「上面这些」都指它。要总结、回答、给建议就是 chat：reply 用 Markdown 写清楚（可以到 300 字，用列表），items 为空；要把页面里的事变成待办 / 时间块，就照页面内容生成 items，不要编页面里没有的事。
 13b. 要你改「已有的待办」的日期 / 时间 / 优先级（「把过期的重新排」「这几件挪到明天」）：输出 kind=todo，ref 填那条待办方括号里的 id，title 原样，只改要改的字段。不要新建一条重复的。重排时新日期必须是今天或以后，不要沿用原来已经过去的日期。要排进今天的空档（时间块）时输出 kind=block，ref 也填那条待办的 id，title 原样照抄。
-14. 要你「排进空档 / 安排今天 / 排一下」时，查 context 里的「已有安排」，block 只放进空着的时间，不和已有的重叠，不排在现在之前，08:00–22:00 之间；每条都给 start 和 end。`;
+14. 要你「排进空档 / 安排今天 / 排这周 / 排一下」时，查 context 里的「已有安排」（今天起 7 天都在里面）：block 只放进空着的时间，不和已有的重叠，不排在现在之前，只排在「可以排事情的时间段」里（没给就按 09:00–22:00）；每条都给 start 和 end。
+15. 排已有待办时：时长用那条待办标的「约 N 分钟」，没标的按 45–60 分钟估；P0 / P1 和快到期的先排、排在一天里靠前的位置；标了「已排进日历」的不要再排一遍；一天排不下就挪到后面有空的日子（不晚于它的截止日），并在 reply 里说一句哪几件挪了。连续排的两段之间留 10 分钟左右，12:00–13:00 尽量空出来吃饭。`;
 
 const MODIFY = `modify 的规则：
 - context 里的「待确认的草稿」是上一轮给出、对方还没保存的 items，每条有 id。对方在改它时，输出改完的完整草稿：每条带 ref = 原来的 id，没改的也原样带上（字段照抄），删掉的不输出，新加的 ref 为 null。
@@ -274,7 +275,7 @@ const JSON_HINT = {
 /* ---------------- 上下文 ---------------- */
 const clip = (arr, n) => (Array.isArray(arr) ? arr.slice(0, n).map((x) => String(x).slice(0, 60)) : []);
 // 已有待办：带 id、日期、状态，模型去重时能对得上
-const todoLine = (t) => (typeof t === 'string' ? t : !t || typeof t !== 'object' ? '' : `${t.title}${t.due ? ' @' + t.due + (t.time ? ' ' + t.time : '') : ''}${t.done ? '（已完成）' : ''} [${t.id}]`).slice(0, 90);
+const todoLine = (t) => (typeof t === 'string' ? t : !t || typeof t !== 'object' ? '' : `${t.title}${t.due ? ' @' + t.due + (t.time ? ' ' + t.time : '') : ''}${Number.isInteger(t.priority) ? ' P' + t.priority : ''}${t.mins > 0 ? ' 约' + Math.round(t.mins) + '分钟' : ''}${t.planned ? ' 已排进日历' : ''}${t.done ? '（已完成）' : ''} [${t.id}]`).slice(0, 120);
 const draftLine = (it) => { if (!it || typeof it !== 'object') return ''; const tags = Array.isArray(it.tags) ? it.tags : []; const bits = [KIND_CN[it.kind] || it.kind, it.title]; if (it.date) bits.push(it.date); if (it.time) bits.push(it.time); if (it.start) bits.push(`${it.start}–${it.end || '?'}`); if (it.priority != null && it.kind === 'todo') bits.push('P' + it.priority); if (tags.length) bits.push(tags.map((x) => '#' + String(x)).join(' ')); return `- [${it.id}] ${bits.join(' · ')}`; };
 const KIND_CN = { todo: '待办', block: '时间块', note: '笔记', goal: '月度目标', focus: '周焦点', book: '书', link: '链接', vision: '肯定句' };
 function contextBlock(c, mode) {
@@ -342,7 +343,8 @@ function contextBlock(c, mode) {
     if (c.goals && c.goals.length) lines.push(`本月已有的目标：${clip(c.goals, 10).join('；')}`);
     if (c.focus) lines.push(`本周焦点：${String(c.focus).slice(0, 200)}`);
     if (Array.isArray(c.draft) && c.draft.length) lines.push(`待确认的草稿（上一轮给的、还没保存；对方若在改它就按 modify 输出，带 ref）：\n${c.draft.slice(0, 12).map(draftLine).filter(Boolean).join('\n')}`);
-    if (c.schedule) lines.push(`已有安排（时间块）：\n${String(c.schedule).slice(0, 1200)}`);
+    if (typeof c.hours === 'string' && /^\d{2}:\d{2}–\d{2}:\d{2}$/.test(c.hours)) lines.push(`可以排事情的时间段（对方的作息）：${c.hours}`);
+    if (c.schedule) lines.push(`已有安排（时间块，今天起 7 天）：\n${String(c.schedule).slice(0, 3000)}`);
     if (c.page) lines.push(`对方正在看的页面（节选）：\n${String(c.page).slice(0, 4000)}`);
     if (c.calendar) lines.push(`日历（算日期时直接查这里，不要心算）：\n${String(c.calendar).slice(0, 1200)}`);
   }

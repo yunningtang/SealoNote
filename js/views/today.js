@@ -8,7 +8,8 @@ import { onDay, isDropped } from '../remind.js';
 import { TodoItem, TodoModal, QuickAdd, moveOverdueToday } from './todos.js';
 import { Timeline, BlockModal } from './planner.js';
 import { dragProps, dropProps } from '../dnd.js';
-import { scheduleTodo } from '../schedule.js';
+import { scheduleTodo, unplanned, planDay } from '../schedule.js';
+import { toast } from '../nav.js';
 
 const HOUR_H = 52;
 const wd = (d) => WEEKDAY[(parseDate(d).getDay() + 6) % 7];
@@ -157,7 +158,7 @@ export default function TodayView({ route } = {}) {
         ${L.late.length > 0 && html`<${Section} title="逾期" n=${L.late.length} open=${open.late} onToggle=${() => tog('late')} act=${html`<button type="button" class="td-act" onClick=${() => moveOverdueToday(L.late)}>全部挪到今天</button>`}>
           ${L.late.map((t) => html`<${Row} key=${t.id} t=${t} onEdit=${setTEdit} />`)}
         <//>`}
-        <${Section} title="待办" n=${L.todo.length} open=${open.todo} onToggle=${() => tog('todo')}>
+        <${Section} title="待办" n=${L.todo.length} open=${open.todo} onToggle=${() => tog('todo')} act=${day >= today && unplanned(day, s).length > 0 && html`<button type="button" class="td-act" title="写了时间的按那个时间放，其余的按优先级放进空档" onClick=${() => { const r = planDay(day); toast(r.n ? `排进了 ${r.n} 段${r.left ? `，还有 ${r.left} 件排不下` : ''}` : '这天剩下的时间排不下了', r.n ? { label: '撤销', onClick: r.undo } : undefined); }}>一键排好</button>`}>
           ${L.todo.length ? L.todo.map((t) => html`<${Row} key=${t.id} t=${t} day=${day} onEdit=${setTEdit} />`) : html`<p class="td-empty">${L.cal.length || L.done.length ? '都排好了 ✓' : '这天还没有待办'}</p>`}
         <//>
         ${L.cal.length > 0 && html`<${Section} title="已在日历上" n=${L.cal.length} open=${open.cal} onToggle=${() => tog('cal')}>
