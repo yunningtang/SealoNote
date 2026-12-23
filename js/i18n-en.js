@@ -3037,4 +3037,12 @@ export const PATTERNS = {
   "要做什么": "What to do",
   "一直": "Forever",
   "到": "until",
+  "可以整理的": "Things to tidy",
+  "全部照做": "Do them all",
+  "合并成一条": "Merge into one",
+  "只留一个": "Keep one",
+  "算成同一件事": "Link as one",
+  "这条已经不在了": "Already gone",
+  "连上了，日历和待办是同一件事了": "Linked: the block and the to-do are one thing now",
+  "这天后面没有放得下的空档了": "No later slot fits that day",
 };

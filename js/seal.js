@@ -23,6 +23,7 @@ import { loadThree, buildSeal } from './seal3d.js';
 import { WinControls } from './winctl.js';
 import { scheduleTodo, dayHours } from './schedule.js';
 import { setRepeat, repText } from './repeat.js';
+import { findIssues, fixIssue, wantsTidy } from './tidy.js';
 export { loadThree, buildSeal };
 
 const S = 88, M = 18; // fab size / margin
@@ -674,6 +675,8 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     text = (text || '').trim(); if (!text || busy) return;
     if (cmode === 'breakdown' && !/^(?:帮我)?(?:拆解|拆一下|拆分|分解|拆)/.test(text)) text = '拆解：' + text;
     if (cmode === 'plan' && !/^(帮我|请)?(安排|规划|排一下)/.test(text)) text = '帮我安排一下：' + text;
+    // 「整理一下」「有没有重复的 / 冲突的」：本地查一遍，列出来，每条一个按钮
+    if (!cmode && wantsTidy(text)) { push({ who: 'me', text }); setTxt(''); return tidy(); }
     // 「拆解 X」「把 X 拆成步骤」：直接走拆解，X 是已有待办就挂到它上面，不是就先建一条
     const bm = text.match(/^(?:帮我)?(?:拆解|拆一下|拆分|分解|拆)[:：\s]*(.+?)(?:拆成步骤|拆开)?$/) || text.match(/^(?:把|将)?(.+?)拆(?:成|开|分|解)(?:步骤|几步|一下)?$/);
     if (bm && bm[1] && bm[1].length <= 40) { setTxt(''); const title = bm[1].trim(); const t = sRef.current.todos.find((x) => !x.done && (x.title === title || x.title.includes(title))); return breakdown(t || { title }); }
@@ -723,6 +726,18 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     if (!openRef.current) setBadge((b) => b + 1);
     api.current.happy && api.current.happy(1.2);
   };
+  const tidy = () => {
+    const list = findIssues();
+    push({ who: 'bot', text: list.length ? `看了一遍没做完的待办和今天往后的日历，有 ${list.length} 处可以整理：` : '看了一遍没做完的待办和今天往后的日历，没发现重复或者时间撞了的。', tidy: list.length ? { list, done: {} } : null });
+    api.current.happy && api.current.happy(1.2);
+  };
+  const tidyFix = (m, it) => {
+    const r = fixIssue(it); const text = r ? r.text : '这条已经不在了';
+    if (r && r.undo) undoRef.current[m.id + it.id] = r.undo;
+    setMsgs((list) => list.map((x) => x.id === m.id ? { ...x, tidy: { ...x.tidy, done: { ...x.tidy.done, [it.id]: text } } } : x));
+  };
+  const tidyUndo = (m, it) => { const f = undoRef.current[m.id + it.id]; if (f) f(); delete undoRef.current[m.id + it.id]; setMsgs((list) => list.map((x) => { if (x.id !== m.id) return x; const done = { ...x.tidy.done }; delete done[it.id]; return { ...x, tidy: { ...x.tidy, done } }; })); };
+  const tidyAll = (m) => m.tidy.list.forEach((it) => { if (!m.tidy.done[it.id]) tidyFix(m, it); });
   // 「卡住了」：在对话里进行。先问卡在哪（快捷回复），再给一张跟拆解同款的卡片
   const stuckStart = (id) => {
     const t = get().todos.find((x) => x.id === id); if (!t) return;
@@ -889,8 +904,16 @@ export function Seal({ ghost = false, standalone = false } = {}) {
               <button class="btn primary sm ac-save" disabled=${d.started} onClick=${() => stuckGo(m)}>${d.started ? '已开始' : `开始 ${k.first.minutes} 分钟`}</button>
             </div>
           </div>`; })()}
+          ${m.tidy && html`<div class="ac tidy">
+            <div class="ac-h"><span>可以整理的</span><small>${m.tidy.list.length} 处</small></div>
+            ${m.tidy.list.map((it) => { const d = m.tidy.done[it.id]; return html`<div class=${'tidy-row ' + (d ? 'done' : '')} key=${it.id}>
+              <div class="tidy-b"><b>${it.title}</b>${it.lines.map((l, i) => html`<span key=${i}>${l}</span>`)}</div>
+              ${d ? html`<span class="tidy-ok"><${Icon} name="check" size=${12} />${d}${undoRef.current[m.id + it.id] && html`<button type="button" onClick=${() => tidyUndo(m, it)}>撤销</button>`}</span>` : html`<button type="button" class="btn sm" onClick=${() => tidyFix(m, it)}>${it.act}</button>`}
+            </div>`; })}
+            ${m.tidy.list.some((it) => !m.tidy.done[it.id]) && m.tidy.list.length > 1 && html`<div class="ac-f"><span class="flex1"></span><button class="btn primary sm" onClick=${() => tidyAll(m)}>全部照做</button></div>`}
+          </div>`}
           ${m.stuck && m.stuck.src === 'local' && html`<div class="sm-note">没接 AI，这是简单版的建议。</div>`}
-          ${m.who === 'bot' && !m.items?.length && !m.steps?.length && !m.stuck && !m.stuckAsk && !busy && html`<div class="sm-acts">
+          ${m.who === 'bot' && !m.items?.length && !m.steps?.length && !m.stuck && !m.stuckAsk && !m.tidy && !busy && html`<div class="sm-acts">
             <button type="button" class="cp-btn" title="复制" onClick=${(e) => { navigator.clipboard && navigator.clipboard.writeText(m.text); copied(e.currentTarget); }}><${Icon} name="copy" size=${13} class="cp-0" /><${Icon} name="check" size=${13} class="cp-1" /></button>
             ${mi > 0 && msgs[mi - 1].who === 'me' && html`<button type="button" title="重新生成" onClick=${() => regen(m)}><${Icon} name="refresh" size=${13} /></button>`}
           </div>`}
