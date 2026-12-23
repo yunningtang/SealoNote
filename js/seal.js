@@ -23,6 +23,7 @@ import { loadThree, buildSeal } from './seal3d.js';
 import { WinControls } from './winctl.js';
 import { scheduleTodo, dayHours } from './schedule.js';
 import { setRepeat, repText } from './repeat.js';
+import { recall } from './recall.js';
 import { findIssues, fixIssue, wantsTidy, tidyList, issuesFromGroups } from './tidy.js';
 export { loadThree, buildSeal };
 
@@ -565,11 +566,11 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     if (src.kind === 'note') return { title: t.title, note: `来自笔记「${src.title || ''}」。${t.note || ''}`, src: { kind: 'note', id: src.id, title: src.title } };
     return t;
   };
-  const breakdown = async (t0) => {
-    if (busy) return;
+  const breakdown = async (t0, quiet) => {
+    if (busy && !quiet) return;
     const t = resolveSrc(t0); if (!t) { toast('找不到要拆的对象了'); return; }
     const st = sRef.current, login = loginState();
-    push({ who: 'me', text: `拆解：${t.title}` }); setBusy(true); api.current.flap && api.current.flap();
+    if (!quiet) push({ who: 'me', text: `拆解：${t.title}` }); setBusy(true); api.current.flap && api.current.flap();
     if (!aiEnabled(login)) { setBusy(false); push({ who: 'bot', text: login && login.user ? '拆解需要接上 AI。去设置里填一个密钥，或者在 Vercel 配置后再来。' : '登录后才能用 AI 拆解。' }); return; }
     const cur = t.id ? st.todos.find((x) => x.id === t.id) : null;
     const existing = stepsOf(cur).map((x) => x.title);
@@ -676,22 +677,25 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     if (cmode === 'breakdown' && !/^(?:帮我)?(?:拆解|拆一下|拆分|分解|拆)/.test(text)) text = '拆解：' + text;
     if (cmode === 'plan' && !/^(帮我|请)?(安排|规划|排一下)/.test(text)) text = '帮我安排一下：' + text;
     // 「整理一下」「有没有重复的 / 冲突的」：本地查一遍，列出来，每条一个按钮
-    if (!cmode && wantsTidy(text)) { push({ who: 'me', text }); setTxt(''); return tidy(); }
+    const aiOn = aiEnabled(loginState());
+    if (!cmode && !aiOn && wantsTidy(text)) { push({ who: 'me', text }); setTxt(''); return tidy(); }
     // 「拆解 X」「把 X 拆成步骤」：直接走拆解，X 是已有待办就挂到它上面，不是就先建一条
     const bm = text.match(/^(?:帮我)?(?:拆解|拆一下|拆分|分解|拆)[:：\s]*(.+?)(?:拆成步骤|拆开)?$/) || text.match(/^(?:把|将)?(.+?)拆(?:成|开|分|解)(?:步骤|几步|一下)?$/);
-    if (bm && bm[1] && bm[1].length <= 40) { setTxt(''); const title = bm[1].trim(); const t = sRef.current.todos.find((x) => !x.done && (x.title === title || x.title.includes(title))); return breakdown(t || { title }); }
+    if (bm && bm[1] && bm[1].length <= 40 && (!aiOn || cmode === 'breakdown' || /^(?:帮我)?拆解[:：]/.test(text))) { setTxt(''); const title = bm[1].trim(); const t = sRef.current.todos.find((x) => !x.done && (x.title === title || x.title.includes(title))); return breakdown(t || { title }); }
     push({ who: 'me', text }); setTxt(''); setBusy(true); api.current.flap && api.current.flap();
     const st = sRef.current, login = loginState();
     const hist = msgsR.current.slice(-6).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.text })).filter((m) => m.content);
-    let reply, items, via = 'ai', intent = 'capture';
+    let reply, items, via = 'ai', intent = 'capture', src = [], target = '';
     if (aiEnabled(login)) {
       try {
         // 上一轮还没保存的草稿一起发过去，对方说「第二个改成后天」时模型能对上号
         const pending = [...msgsR.current].reverse().find((m) => m.who === 'bot' && m.items && m.items.length && m.saved == null && !m.superseded);
-        const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', ...aiHeaders() }, signal: AbortSignal.timeout(90000), body: JSON.stringify({ text, history: hist, context: buildContext(st, pending ? pending.items : [], ctxOn) }) });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-        recordUsage(j);
+        // 先在本地按字面找一遍相关的笔记 / 收藏，一起带过去；不够的话汤圆会给搜索词，再找一遍
+        const call = async (found, pass2) => { const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', ...aiHeaders() }, signal: AbortSignal.timeout(90000), body: JSON.stringify({ text, history: hist, context: { ...buildContext(st, pending ? pending.items : [], ctxOn), found: found.map(({ type, title, date, snip }) => ({ type, title, date, snip })), pass2 } }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`); recordUsage(j); return j; };
+        let found = recall(text, st, 4); let j = await call(found, false);
+        if (j.intent === 'lookup' && j.search) { found = recall(j.search, st, 6); j = await call(found, true); }
+        src = (j.used || []).map((n) => found[n - 1]).filter(Boolean);
+        target = j.target || '';
         reply = j.reply; intent = j.intent || 'capture'; items = (j.items || []).map((it) => fromAI(it, st)).filter(Boolean);
         // 改的是旧草稿：旧卡片退场，新卡片接上；对方已经改过的字段（没标建议值的）保留
         if (pending && items.some((it) => pending.items.some((p) => p.id === it.id))) {
@@ -718,10 +722,17 @@ export function Seal({ ghost = false, standalone = false } = {}) {
       reply = items.length ? (login && login.user ? '还没接上 AI，我按本地语法理解的：' : '登录后我才能用 AI 拆解，现在先按本地语法：') : '我没听懂要记什么。试试「明天 14:00 开会」这样说？';
     }
     setBusy(false);
+    // 意图路由：整理 / 拆解 / 卡住了，交给各自的功能
+    if (via === 'ai' && intent === 'tidy') return tidy();
+    if (via === 'ai' && (intent === 'breakdown' || intent === 'stuck') && target) {
+      const k = normT(target); const t = get().todos.find((x) => !x.done && normT(x.title) === k) || get().todos.find((x) => !x.done && (normT(x.title).includes(k) || k.includes(normT(x.title))));
+      if (intent === 'breakdown') return breakdown(t || { title: target }, true);
+      if (t) { push({ who: 'bot', text: reply || '没关系，先看看是什么卡住了？', stuckAsk: t.id }); return; }
+    }
     // 说得清楚的直接记下（能撤销）；汤圆替你猜了日期 / 结束时间的、要改已有待办的、帮你排的方案，还是先给你看一眼
     const sure = via !== 'local' && via !== 'fallback' && intent === 'capture' && items.length > 0 && get().settings.sealAuto !== false
       && items.every((it) => !it.upd && !it.todoRef && !(it.inferred || []).some((k) => k === 'end' || k === 'date'));
-    const mid = push({ who: 'bot', text: reply || (items.length ? (sure ? '记下了。' : '拆好了，确认一下？') : '收到。'), items, via, intent, ask: via === 'fallback' ? text : '' });
+    const mid = push({ who: 'bot', text: reply || (items.length ? (sure ? '记下了。' : '拆好了，确认一下？') : '收到。'), items, via, intent, src: src.length ? src : undefined, ask: via === 'fallback' ? text : '' });
     if (sure) save({ id: mid, items });
     if (!openRef.current) setBadge((b) => b + 1);
     api.current.happy && api.current.happy(1.2);
@@ -916,6 +927,7 @@ export function Seal({ ghost = false, standalone = false } = {}) {
               <button class="btn primary sm ac-save" disabled=${d.started} onClick=${() => stuckGo(m)}>${d.started ? '已开始' : `开始 ${k.first.minutes} 分钟`}</button>
             </div>
           </div>`; })()}
+          ${m.src && m.src.length > 0 && html`<div class="sm-src"><span>来自</span>${m.src.map((f) => html`<button type="button" key=${f.href + f.title} title=${f.snip} onClick=${() => go(f.href)}><${Icon} name=${f.icon} size=${12} />${f.title}</button>`)}</div>`}
           ${m.tidy && html`<div class="ac tidy">
             <div class="ac-h"><span>可以整理的</span><small>${m.tidy.list.length} 处</small></div>
             ${m.tidy.list.map((it) => { const d = m.tidy.done[it.id]; return html`<div class=${'tidy-row ' + (d ? 'done' : '')} key=${it.id}>

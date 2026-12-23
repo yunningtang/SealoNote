@@ -49,6 +49,16 @@ const INTENT = `第一步先判断 intent（对方想干什么），再决定要
 - capture：把说的事记下来（待办、安排、笔记、想读的书、链接、肯定句、目标、本周焦点）。
 - plan：明确要你帮忙安排或拆分（「怎么安排」「帮我排一下」「拆成几步」「做个计划」）。给方案，用 items 表达。
 - modify：context 里有「待确认的草稿」，而对方是在改它（「第二个改成后天」「删掉笔记那条」「都加上 #研究」「时间改成三点」）。
+- query：问自己的安排和待办（「我这周有什么」「组会是哪天」「明天下午有空吗」「还有几件没做」）。直接查 context 里的待办、已有安排、日历来回答，reply 里把答案说清楚（哪天、几点、几件），items 为空。context 里查不到就直说没有，不要编。
+- lookup：问自己以前记过的东西（「我上次关于 X 记了什么」「那篇讲 Y 的笔记说了啥」「我收藏过 Z 吗」）。
+  · context 里有「找到的资料」而且够回答：直接回答，intent 仍写 lookup，used 填用到的资料编号，search 为 null。只说资料里有的，不要补充资料里没有的内容当成是对方记的。
+  · 资料里没有或不相关：search 填 2–4 个最可能出现在那条笔记里的关键词（空格隔开，用对方笔记里会出现的词，不要写「笔记」「上次」这类词），reply 留一句「我找找」。
+  · context 里写了「这是第二次查找」：不要再给 search。找到了就回答，没找到就直说没找到，并说一句可以换个说法试试。
+- tidy：让你整理、查重、找冲突（「帮我理一理」「日历是不是乱了」「有没有记重的」「看看哪些撞了」）。items 为空，reply 留空，界面会接手。
+- breakdown：让你把一件事拆成步骤（「X 怎么下手」「把 X 分几步」「X 太大了帮我拆」）。target 填那件事的名字（context 的待办里有就用原标题），items 为空，界面会接手。注意：「帮我安排今天下午」是 plan，不是 breakdown。
+- stuck：说自己在某件具体的事上卡住了、拖着不想做、不知道从哪开始（「论文写不下去」「简历一直拖着」）。target 填那件事（context 的待办里有就用原标题）；说不出是哪件事的泛泛情绪是 chat。
+其余字段：target、search 用不上就 null，used 用不上就 []。
+拿不准对方要哪一种、而且猜错会改动数据时：intent 用 chat，reply 里只问一句澄清的话（给出两个具体选项），不要猜着做。
 拿不准 chat 还是 capture：句子里有具体的事 + 时间 / 动作（开会、交、买、读、写）才是 capture；只有情绪和评价就是 chat。`;
 
 const CAPTURE = `capture / plan 的对象，每种对应一个模块：
@@ -152,7 +162,7 @@ const SYSTEM_STUCK = `${PERSONA}
 
 
 const KINDS = ['todo', 'block', 'note', 'goal', 'focus', 'book', 'link', 'vision'];
-const INTENTS = ['chat', 'capture', 'plan', 'modify'];
+const INTENTS = ['chat', 'capture', 'plan', 'modify', 'query', 'lookup', 'tidy', 'breakdown', 'stuck'];
 const S_OR_NULL = { anyOf: [{ type: 'string' }, { type: 'null' }] };
 const ITEM = {
   type: 'object', additionalProperties: false,
@@ -169,7 +179,7 @@ const ITEM = {
     block_kind: S_OR_NULL, notebook: S_OR_NULL, body: S_OR_NULL,
   },
 };
-const SCHEMA_CAPTURE = { type: 'object', additionalProperties: false, required: ['intent', 'reply', 'items'], properties: { intent: { type: 'string', enum: INTENTS }, reply: { type: 'string' }, items: { type: 'array', items: ITEM } } };
+const SCHEMA_CAPTURE = { type: 'object', additionalProperties: false, required: ['intent', 'reply', 'items', 'target', 'search', 'used'], properties: { intent: { type: 'string', enum: INTENTS }, reply: { type: 'string' }, items: { type: 'array', items: ITEM }, target: S_OR_NULL, search: S_OR_NULL, used: { type: 'array', items: { type: 'integer' } } } };
 const STEP = {
   type: 'object', additionalProperties: false,
   required: ['title', 'minutes', 'kind', 'hint'],
@@ -280,7 +290,7 @@ const SCHEMA_TRIP = { type: 'object', additionalProperties: false, required: ['r
 const JSON_HINT = {
   trip: '只输出一个 JSON 对象：{"reply": "...", "title": null, "days": [{"day": 1, "items": [{"time": "09:00", "title": "...", "place": "...", "lat": 21.03, "lng": 105.85, "note": null, "kind": "sight|food|stay|move|other", "dur": 90, "cost": 40, "why": "..."}]}]}。不改行程时 days 为空数组。不要输出 JSON 之外的任何文字。',
   money: '只输出一个 JSON 对象：{"reply": "...", "txns": [{"date": "YYYY-MM-DD", "amount": 6.5, "currency": "CAD|USD|CNY", "kind": "out|in", "category": "...", "merchant": null, "note": null, "source": null}], "subs": [{"name": "...", "amount": 20, "currency": "USD", "cycle": "week|month|quarter|year", "next": null, "card": null}]}。没有就给空数组。不要输出 JSON 之外的任何文字。',
-  capture: '只输出一个 JSON 对象：{"intent": "chat|capture|plan|modify", "reply": "...", "items": [...]}，每个 item 含 ref,kind,title,subitems,url,author,date,time,start,end,repeat,priority,tags,block_kind,notebook,body（没有就 null，tags、subitems、repeat 是数组）。不要输出 JSON 之外的任何文字。',
+  capture: '只输出一个 JSON 对象：{"intent": "chat|capture|plan|modify|query|lookup|tidy|breakdown|stuck", "reply": "...", "items": [...], "target": null, "search": null, "used": []}，每个 item 含 ref,kind,title,subitems,url,author,date,time,start,end,repeat,priority,tags,block_kind,notebook,body（没有就 null，tags、subitems、repeat 是数组）。不要输出 JSON 之外的任何文字。',
   doc: '只输出一个 JSON 对象：{"reply": "...", "markdown": "..."}（不需要改正文时 markdown 为 null）。markdown 字符串里的换行写成 \\n。不要输出 JSON 之外的任何文字。',
   breakdown: '只输出一个 JSON 对象：{"reply": "...", "goal": "..." 或 null, "steps": [...]}，每个 step 含 title,minutes,kind,hint（hint 没有就 null）。不要输出 JSON 之外的任何文字。',
   tidy: '只输出一个 JSON 对象：{"reply": "...", "groups": [{"ids": ["t1", "t4"], "why": "..."}]}（没有就是空数组）。不要输出 JSON 之外的任何文字。',
@@ -365,6 +375,8 @@ function contextBlock(c, mode) {
     if (Array.isArray(c.draft) && c.draft.length) lines.push(`待确认的草稿（上一轮给的、还没保存；对方若在改它就按 modify 输出，带 ref）：\n${c.draft.slice(0, 12).map(draftLine).filter(Boolean).join('\n')}`);
     if (typeof c.hours === 'string' && /^\d{2}:\d{2}–\d{2}:\d{2}$/.test(c.hours)) lines.push(`可以排事情的时间段（对方的作息）：${c.hours}`);
     if (c.schedule) lines.push(`已有安排（时间块，今天起 7 天）：\n${String(c.schedule).slice(0, 3000)}`);
+    if (Array.isArray(c.found) && c.found.length) lines.push(`找到的资料（从对方自己的笔记、收藏、书、做完的待办里按字面搜到的，可能不相关；相关才用）${c.pass2 ? '。这是第二次查找' : ''}：\n${c.found.slice(0, 6).map((f, i) => `[${i + 1}] ${String((f && f.type) || '').slice(0, 8)}「${String((f && f.title) || '').slice(0, 60)}」${f && f.date ? '（' + String(f.date).slice(0, 10) + '）' : ''}：${String((f && f.snip) || '').slice(0, 320)}`).join('\n')}`);
+    else if (c.pass2) lines.push('找到的资料：没有找到。这是第二次查找');
     if (c.page) lines.push(`对方正在看的页面（节选）：\n${String(c.page).slice(0, 4000)}`);
     if (c.calendar) lines.push(`日历（算日期时直接查这里，不要心算）：\n${String(c.calendar).slice(0, 1200)}`);
   }
@@ -594,5 +606,6 @@ export async function runAgent(body, cfg) {
   }
   const items = (Array.isArray(got.out.items) ? got.out.items : []).map(validateItem).filter(Boolean).slice(0, 20);
   const intent = INTENTS.includes(got.out.intent) ? got.out.intent : (items.length ? 'capture' : 'chat');
-  return { status: 200, body: { ...base, intent, items } };
+  const used = [...new Set((Array.isArray(got.out.used) ? got.out.used : []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 6))];
+  return { status: 200, body: { ...base, intent, items: ['query', 'lookup', 'tidy', 'breakdown', 'stuck'].includes(intent) ? [] : items, target: str(got.out.target, 80), search: str(got.out.search, 60), used } };
 }
