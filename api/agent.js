@@ -67,6 +67,7 @@ todo 还是 goal 看时间尺度：几天内做完的是 todo，一个月持续�
 - 「X 点前交 / 截止 / 之前搞定」→ todo，time 填截止时刻。
 - 「下午写论文」这类没有具体时刻的 → todo，time 留 null；不要编一个时间。
 - 有完整起止（9:00–10:30、两点到四点、三点开始一小时）→ block 带 end。
+- 每周固定重复的事（「每周二四下午两点上课」「工作日早上九点站会」「每天晚上十点复盘」）→ 一条 block，repeat 填星期几的数组（0 周日、1 周一 … 6 周六；每天 = [0,1,2,3,4,5,6]，工作日 = [1,2,3,4,5]），date 填最近的那一次（查日历，不排在过去）。只出一条，不要每周各出一条。不重复的 repeat 一律是 []。
 
 拆分与取值：
 1. 一句话几件事就几条，「A，然后 B」「A，顺便 B」是两条。不要加对方没说的事。
@@ -155,13 +156,14 @@ const INTENTS = ['chat', 'capture', 'plan', 'modify'];
 const S_OR_NULL = { anyOf: [{ type: 'string' }, { type: 'null' }] };
 const ITEM = {
   type: 'object', additionalProperties: false,
-  required: ['ref', 'kind', 'title', 'subitems', 'url', 'author', 'date', 'time', 'start', 'end', 'priority', 'tags', 'block_kind', 'notebook', 'body'],
+  required: ['ref', 'kind', 'title', 'subitems', 'url', 'author', 'date', 'time', 'start', 'end', 'repeat', 'priority', 'tags', 'block_kind', 'notebook', 'body'],
   properties: {
     ref: S_OR_NULL,
     kind: { type: 'string', enum: KINDS },
     title: { type: 'string' },
     subitems: { type: 'array', items: { type: 'string' } },
     url: S_OR_NULL, author: S_OR_NULL, date: S_OR_NULL, time: S_OR_NULL, start: S_OR_NULL, end: S_OR_NULL,
+    repeat: { type: 'array', items: { type: 'integer' } },
     priority: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
     tags: { type: 'array', items: { type: 'string' } },
     block_kind: S_OR_NULL, notebook: S_OR_NULL, body: S_OR_NULL,
@@ -265,7 +267,7 @@ const SCHEMA_TRIP = { type: 'object', additionalProperties: false, required: ['r
 const JSON_HINT = {
   trip: '只输出一个 JSON 对象：{"reply": "...", "title": null, "days": [{"day": 1, "items": [{"time": "09:00", "title": "...", "place": "...", "lat": 21.03, "lng": 105.85, "note": null, "kind": "sight|food|stay|move|other", "dur": 90, "cost": 40, "why": "..."}]}]}。不改行程时 days 为空数组。不要输出 JSON 之外的任何文字。',
   money: '只输出一个 JSON 对象：{"reply": "...", "txns": [{"date": "YYYY-MM-DD", "amount": 6.5, "currency": "CAD|USD|CNY", "kind": "out|in", "category": "...", "merchant": null, "note": null, "source": null}], "subs": [{"name": "...", "amount": 20, "currency": "USD", "cycle": "week|month|quarter|year", "next": null, "card": null}]}。没有就给空数组。不要输出 JSON 之外的任何文字。',
-  capture: '只输出一个 JSON 对象：{"intent": "chat|capture|plan|modify", "reply": "...", "items": [...]}，每个 item 含 ref,kind,title,subitems,url,author,date,time,start,end,priority,tags,block_kind,notebook,body（没有就 null，tags 和 subitems 是数组）。不要输出 JSON 之外的任何文字。',
+  capture: '只输出一个 JSON 对象：{"intent": "chat|capture|plan|modify", "reply": "...", "items": [...]}，每个 item 含 ref,kind,title,subitems,url,author,date,time,start,end,repeat,priority,tags,block_kind,notebook,body（没有就 null，tags、subitems、repeat 是数组）。不要输出 JSON 之外的任何文字。',
   doc: '只输出一个 JSON 对象：{"reply": "...", "markdown": "..."}（不需要改正文时 markdown 为 null）。markdown 字符串里的换行写成 \\n。不要输出 JSON 之外的任何文字。',
   breakdown: '只输出一个 JSON 对象：{"reply": "...", "goal": "..." 或 null, "steps": [...]}，每个 step 含 title,minutes,kind,hint（hint 没有就 null）。不要输出 JSON 之外的任何文字。',
   stuck: '只输出一个 JSON 对象：{"reply": "...", "first": {"title": "...", "minutes": 5}, "tip": null, "next_steps": []}。不要输出 JSON 之外的任何文字。',
@@ -363,6 +365,7 @@ export function validateItem(raw) {
     subitems: (Array.isArray(raw.subitems) ? raw.subitems : []).map((x) => str(x, 80)).filter(Boolean).slice(0, 6),
     url: str(raw.url, 500), author: str(raw.author, 60),
     date: validDate(raw.date), time: validTime(raw.time), start: validTime(raw.start), end: validTime(raw.end),
+    repeat: raw.kind === 'block' && Array.isArray(raw.repeat) ? [...new Set(raw.repeat.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort() : [],
     priority: Number.isInteger(raw.priority) && raw.priority >= 0 && raw.priority <= 3 ? raw.priority : null,
     tags: (Array.isArray(raw.tags) ? raw.tags : []).map((x) => str(x, 24)).filter(Boolean).map((x) => x.replace(/^#/, '')).slice(0, 6),
     block_kind: str(raw.block_kind, 30), notebook: str(raw.notebook, 40), body: typeof raw.body === 'string' ? raw.body.slice(0, 4000) : null,

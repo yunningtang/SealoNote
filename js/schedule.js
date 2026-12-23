@@ -64,3 +64,31 @@ export function scheduleTodo(t, date = todayStr(), { exact = false, end } = {}) 
   });
   return { n: made.length, ids: made.map((b) => b.id), first: made[0].start, last: made[made.length - 1].end, left: parts.length - made.length };
 }
+
+// 顺延：这一段和同一天它后面的所有段一起往后挪 mins 分钟（检查点也跟着）。会挪过半夜就不动
+export function shiftFrom(b, mins) {
+  const s = get(); const list = s.blocks.filter((x) => x.date === b.date && !x.pomo && x.start && x.end && timeToMin(x.start) >= timeToMin(b.start)).sort((x, y) => timeToMin(y.start) - timeToMin(x.start));
+  if (!list.length || list.some((x) => timeToMin(x.end) + mins > 24 * 60)) return { n: 0 };
+  const before = list.map((x) => ({ id: x.id, start: x.start, end: x.end }));
+  // 从最晚的开始挪，免得挪的过程中自己撞自己；一次写完，不走「撞了就让位」
+  update((d) => { for (const x of list) { const y = d.blocks.find((z) => z.id === x.id); if (y) { y.start = minToTime(timeToMin(x.start) + mins); y.end = minToTime(timeToMin(x.end) + mins); y.updated = new Date().toISOString(); } } });
+  return { n: list.length, undo: () => update((d) => { for (const x of before) { const y = d.blocks.find((z) => z.id === x.id); if (y) { y.start = x.start; y.end = x.end; y.updated = new Date().toISOString(); } } }) };
+}
+// 今天已经过了点、但对应的待办 / 步骤还没做完的时间块
+export function missedBlocks(s = get()) {
+  const today = todayStr(); const now = nowMin();
+  return s.blocks.filter((b) => { if (b.date !== today || !b.todoId || b.kind === 'check' || !b.end || timeToMin(b.end) > now) return false;
+    const t = s.todos.find((x) => x.id === b.todoId); if (!t || t.done) return false;
+    if (b.stepId) { const st = stepsOf(t).find((x) => x.id === b.stepId); return !!st && !st.done; } return true; });
+}
+// 把它们挪到今天后面的空档里（时长不变，不超出作息时间）；放不下的留在原处
+export function replanMissed() {
+  const s = get(); const today = todayStr(); const list = missedBlocks(s).sort((x, y) => timeToMin(x.start) - timeToMin(y.start));
+  const ids = new Set(list.map((b) => b.id)); const busy = busyOn({ blocks: s.blocks.filter((b) => !ids.has(b.id)) }, today);
+  let cur = Math.ceil((nowMin() + 5) / 15) * 15; const { b: end } = dayHours(s); const moves = [];
+  for (const b of list) { const len = timeToMin(b.end) - timeToMin(b.start); const at = place(busy, cur, len, Math.max(end, cur)); if (at < 0) continue;
+    moves.push({ id: b.id, start: minToTime(at), end: minToTime(at + len), was: [b.start, b.end] }); busy.push([at, at + len]); busy.sort((x, y) => x[0] - y[0]); cur = at + len; }
+  const set = (get2) => update((d) => { for (const m of moves) { const y = d.blocks.find((z) => z.id === m.id); if (y) { [y.start, y.end] = get2(m); y.updated = new Date().toISOString(); } } });
+  set((m) => [m.start, m.end]);
+  return { n: moves.length, left: list.length - moves.length, first: moves[0] && moves[0].start, undo: () => set((m) => m.was) };
+}

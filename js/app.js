@@ -13,6 +13,7 @@ import Notes from './views/notes.js';
 import Vision from './views/vision.js';
 import Explore from './views/explore.js';
 import Settings from './views/settings.js';
+import { extendRepeats } from './repeat.js';
 import Focus, { MiniPomo } from './views/focus.js';
 import Money from './views/money.js';
 import Sticky, { keepSticky, popSticky, StickiesPage } from './views/sticky.js';
@@ -348,6 +349,7 @@ if (BARE) {
   keepSticky(BARE === 'sticky' ? '#/sticky' : BARE === 'pet' ? '#/pet' : '#/seal');
   // 没有 App 外壳，主题要自己跟上（深浅色 / 风格改了，这些小窗口也跟着变）
   const themeNow = () => { const st = get().settings; applyTheme(st.theme, st.skin || 'notion', st.fx || 'lite', st.sealGlow !== false, st.sealAccent || 'none'); };
+  try { extendRepeats(); } catch {} // 重复的日程：把后面 8 周补出来
   themeNow(); let tk = ''; subscribe(() => { const st = get().settings; const k = [st.theme, st.skin, st.fx, st.sealGlow, st.sealAccent].join('|'); if (k !== tk) { tk = k; themeNow(); } });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeNow);
 }

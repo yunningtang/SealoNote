@@ -6107,3 +6107,9 @@ html[data-tone="moss"][data-skin="glass"] .mc-d.today,html[data-tone="moss"][dat
 html[data-tone="moss"][data-skin="glass"] .sx-sw.on{background:var(--blue)}
 .side-ai{width:auto;align-self:flex-start;border-radius:999px;padding:6px}
 .sx-hours{display:inline-flex;align-items:center;gap:6px}.sx-hours .sx-input{width:auto;min-width:0}.sx-hours i{font-style:normal;color:var(--text-4)}
+.rep-pick{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rep-pick>button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line-2);background:transparent;color:var(--text-3);font:inherit;font-size:.8125rem;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.rep-pick>button.on{background:var(--blue);border-color:transparent;color:var(--on-ac,#fff)}
+.rep-until{display:inline-flex;align-items:center;gap:6px;margin-left:8px;color:var(--text-3);font-size:.8125rem}.rep-until i{font-style:normal}
+.td-missed{margin:0 4px 8px}
+.td-act{white-space:nowrap;flex:none}

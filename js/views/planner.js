@@ -10,6 +10,8 @@ import { toast, go } from '../nav.js';
 import { Splitter } from '../resize.js';
 import { dragProps, dropProps } from '../dnd.js';
 import { stepsOf, toggleStep } from '../steps.js';
+import { repDays, repText, setRepeat, editFollowing, removeFollowing } from '../repeat.js';
+import { shiftFrom } from '../schedule.js';
 import { focusFor, usePomoLive, focusLabel, focusMenu, FocusBar, lanesOf } from '../focusline.js';
 
 function kindMenu(e, k) {
@@ -81,16 +83,26 @@ function WeekBoard() {
 export function BlockModal({ open, block, onClose, date, start = '09:00', kind = '' }) {
   const [f, setF] = useState(null);
   useEffect(() => {
-    if (open) setF(block ? { ...block } : { id: uid(), date, start, end: kind === 'check' ? start : minToTime(timeToMin(start) + 60), title: '', kind: kind || 'focus', note: '' });
+    if (open) setF(block ? { ...block, days: repDays(block), until: (block.rep && block.rep.until) || '' } : { id: uid(), date, start, end: kind === 'check' ? start : minToTime(timeToMin(start) + 60), title: '', kind: kind || 'focus', note: '', days: [], until: '' });
   }, [open, block]);
   if (!open || !f) return null;
   const set = (k, v) => setF({ ...f, [k]: v });
-  const save = () => {
+  // all：这一次和以后的都改（只对重复的日程有意义）
+  const save = (all) => {
     if (!f.title.trim()) return;
     if (ck) f.end = f.start; else if (timeToMin(f.end) <= timeToMin(f.start)) f.end = minToTime(timeToMin(f.start) + 30);
-    upsert('blocks', { ...f, title: f.title.trim(), note: (f.note || '').trim() });
+    const { days, until, ...rest } = f; const b = { ...rest, title: f.title.trim(), note: (f.note || '').trim() };
+    const was = block ? repDays(block) : []; const wasUntil = (block && block.rep && block.rep.until) || '';
+    const repChanged = !ck && (days.join() !== was.join() || (days.length > 0 && (until || '') !== wasUntil));
+    if (repChanged) { const made = setRepeat(b, days, until); if (days.length) toast(`${repText(days)}重复，先排到了 ${fmtShort(made.length ? made[made.length - 1].date : b.date)}`); }
+    else { upsert('blocks', b); if (all === true && b.rid) editFollowing(b); }
     onClose();
   };
+  const isRep = !!(block && block.rid && repDays(block).length);
+  const delMenu = (e) => ctxMenu(e, [
+    { label: '只删这一次', icon: 'trash', onClick: () => { removeUndo('blocks', block.id, block.title); onClose(); } },
+    { label: '这一次和以后的都删', icon: 'trash', danger: true, onClick: () => { const undo = removeFollowing(block); toast('后面的都删掉了', { label: '撤销', onClick: undo }); onClose(); } },
+  ], '重复的日程');
   const ck = f.kind === 'check';
   // 时间块 ↔ 检查点：检查点只有一个时刻
   const setType = (v) => setF(v === 'check' ? { ...f, kind: 'check', end: f.start } : { ...f, kind: f.kind === 'check' ? 'focus' : f.kind, end: timeToMin(f.end) > timeToMin(f.start) ? f.end : minToTime(Math.min(24 * 60, timeToMin(f.start) + 60)) });
@@ -108,8 +120,8 @@ export function BlockModal({ open, block, onClose, date, start = '09:00', kind =
     </div>
   <//>`;
   return html`<${Modal} open=${open} onClose=${onClose} title=${block ? '编辑时间块' : '新建时间块'} foot=${html`
-    ${block && html`<${Btn} kind="ghost danger" icon="trash" onClick=${() => { removeUndo('blocks', block.id, block.title); onClose(); }}>删除<//>`}
-    <span class="flex1"></span><${Btn} kind="ghost" onClick=${onClose}>取消<//><${Btn} kind="primary" icon="check" onClick=${save}>保存<//>`}>
+    ${block && html`<${Btn} kind="ghost danger" icon="trash" onClick=${(e) => { if (isRep) return delMenu(e); removeUndo('blocks', block.id, block.title); onClose(); }}>删除<//>`}
+    <span class="flex1"></span><${Btn} kind="ghost" onClick=${onClose}>取消<//>${isRep ? html`<${Btn} kind="ghost" onClick=${() => save(false)}>只改这一次<//><${Btn} kind="primary" icon="check" onClick=${() => save(true)}>以后的都改<//>` : html`<${Btn} kind="primary" icon="check" onClick=${() => save()}>保存<//>`}`}>
     <div class="form">
       ${!block && html`<${Seg} options=${[{ v: 'block', label: '时间块' }, { v: 'check', label: '检查点' }]} value="block" onChange=${setType} />`}
       <${Field} label="做什么"><input type="text" autofocus value=${f.title} onInput=${(e) => set('title', e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && save()} /><//>
@@ -119,6 +131,7 @@ export function BlockModal({ open, block, onClose, date, start = '09:00', kind =
         <${Field} label="结束"><${TimeInput} value=${f.end} clearable=${false} onChange=${(v) => set('end', v)} /><//>
       </div>
       <${Field} label="类型" hint="右键自定义类型可改名、换色或删除"><div class="kind-pick">${allKinds().map((k) => html`<button type="button" key=${k.v} style=${`--kc:${k.color}`} class=${f.kind === k.v ? 'on' : ''} onClick=${() => set('kind', k.v)} onContextMenu=${(e) => k.custom && kindMenu(e, k)}><i></i>${k.name}</button>`)}<button type="button" class="kind-add" title="新建类型" onClick=${async () => { const name = await askPrompt('类型名称', '', { title: '新建类型', placeholder: '比如：阅读 / 会议 / 冥想' }); if (!name || !name.trim()) return; const used = new Set(allKinds().map((k) => k.color)); const color = KIND_COLORS.find((c) => !used.has(c)) || KIND_COLORS[allKinds().length % KIND_COLORS.length]; const k = { v: 'k-' + uid(), name: name.trim(), color, custom: true, updated: nowISO() }; update((d) => { d.settings.kinds = [...(d.settings.kinds || []), k]; }); set('kind', k.v); }}>＋ 自定义</button></div><//>
+      ${!f.todoId && html`<${Field} label="重复"><div class="rep-pick">${[1, 2, 3, 4, 5, 6, 0].map((d) => html`<button type="button" key=${d} class=${f.days.includes(d) ? 'on' : ''} aria-pressed=${f.days.includes(d)} onClick=${() => set('days', f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d].sort())}>${'日一二三四五六'[d]}</button>`)}${f.days.length > 0 && html`<span class="rep-until"><i>到</i><${DateInput} value=${f.until} placeholder="一直" onChange=${(v) => set('until', v || '')} /></span>`}</div><//>`}
       <${Field} label="备注"><textarea rows="2" value=${f.note} onInput=${(e) => set('note', e.target.value)}></textarea><//>
     </div>
   <//>`;
@@ -163,8 +176,12 @@ export function blockMenuItems(b, { onEdit, extra = [] } = {}) {
     { label: '复制到明天', icon: 'calendar', onClick: () => upsert('blocks', { ...b, id: uid(), date: addDays(b.date, 1) }) },
     { label: '复制一份（+1h）', icon: 'layers', onClick: () => upsert('blocks', { ...b, id: uid(), start: minToTime(timeToMin(b.start) + 60), end: minToTime(timeToMin(b.end) + 60) }) },
     { label: '换类型', icon: 'tag', hint: (kindOf(b.kind) || {}).name || '', sub: allKinds().map((k) => ({ label: k.name, color: k.color, icon: k.v === b.kind ? 'check' : '', onClick: () => upsert('blocks', { id: b.id, kind: k.v }) })) },
+    { label: '从这里往后顺延', icon: 'clock', hint: '这一段和它后面的', sub: [15, 30, 60].map((n) => ({ label: `${n} 分钟`, onClick: () => { const r = shiftFrom(b, n); toast(r.n ? `${r.n} 段往后挪了 ${n} 分钟` : '再往后就过了今天，挪不动了', r.n ? { label: '撤销', onClick: r.undo } : undefined); } })) },
     'sep',
-    { label: '删除', icon: 'trash', danger: true, onClick: () => removeUndo('blocks', b.id, b.title || b.place || b.url) },
+    b.rid && repDays(b).length ? { label: '删除', icon: 'trash', danger: true, hint: repText(repDays(b)), sub: [
+      { label: '只删这一次', onClick: () => removeUndo('blocks', b.id, b.title) },
+      { label: '这一次和以后的都删', danger: true, onClick: () => { const undo = removeFollowing(b); toast('后面的都删掉了', { label: '撤销', onClick: undo }); } },
+    ] } : { label: '删除', icon: 'trash', danger: true, onClick: () => removeUndo('blocks', b.id, b.title || b.place || b.url) },
     ...extra,
   ];
 }

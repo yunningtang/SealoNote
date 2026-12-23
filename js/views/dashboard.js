@@ -22,7 +22,7 @@ import { SPAN, DEFAULT_LAYOUT, normLayout } from '../widgets.js';
 import { dailySuggestions } from '../prompts.js';
 import { lsGet, lsSet } from '../util.js';
 import { MoneyWidget } from './money.js';
-import { scheduleTodo, unscheduledParts, unplanned, planDay } from '../schedule.js';
+import { scheduleTodo, unscheduledParts, unplanned, planDay, missedBlocks, replanMissed } from '../schedule.js';
 import { get } from '../store.js';
 import { toast } from '../nav.js';
 import { FocusDaysWidget } from './daily.js';
@@ -217,6 +217,7 @@ export default function Dashboard() {
     ai: { title: '汤圆的建议', span: 1, el: html`<${SuggestWidget} s=${s} />` },
     timeline: { title: '今天', span: 1, el: html`<${Card} class="tl-card">
         <div class="card-h"><h3>今天 <span class="muted small">${[blocks0.length && blocks0.length + ' 个时间块', checks0.length && checks0.length + ' 个检查点'].filter(Boolean).join(' · ')}</span></h3><div class="card-act"><a class="ibtn" href="#/plan/day" title="编辑"><${Icon} name="plus" size=${15} /></a></div></div>
+        ${(() => { const ms = missedBlocks(s); if (!ms.length) return null; return html`<div class="tl-sync"><${Icon} name="clock" size=${13} /><span>${ms.length} 段已经过了点，还没做完</span><button type="button" onClick=${() => { const r = replanMissed(); toast(r.n ? `挪到了后面，${r.first} 开始${r.left ? `；还有 ${r.left} 段今天放不下` : ''}` : '今天后面没有空档了', r.n ? { label: '撤销', onClick: r.undo } : undefined); }}>顺延到后面</button></div>`; })()}
         ${(() => { const un = unplanned(today, s); if (!un.length) return null;
           const all = () => { const r = planDay(today); toast(r.n ? `排进了 ${r.n} 段${r.left ? `，还有 ${r.left} 件今天排不下` : ''}` : '今天剩下的时间排不下了', r.n ? { label: '撤销', onClick: r.undo } : undefined); };
           return html`<div class="tl-sync"><${Icon} name="checksq" size=${13} /><span>${un.length} 件今天的待办还没排进时间线</span><button type="button" onClick=${all}>一键排好</button></div>`; })()}

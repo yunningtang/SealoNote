@@ -22,6 +22,7 @@ import { REASONS as STUCK_REASONS, getHelp, feedback as stuckFeedback, addSteps 
 import { loadThree, buildSeal } from './seal3d.js';
 import { WinControls } from './winctl.js';
 import { scheduleTodo, dayHours } from './schedule.js';
+import { setRepeat, repText } from './repeat.js';
 export { loadThree, buildSeal };
 
 const S = 88, M = 18; // fab size / margin
@@ -42,6 +43,7 @@ export function fromAI(it, s) {
     kindV: kind ? kind.v : 'focus', nb: nb ? nb.id : (it.kind === 'note' ? 'nb-inbox' : null), body: typeof it.body === 'string' ? it.body.trim() : '',
     subitems: (Array.isArray(it.subitems) ? it.subitems : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 6),
     url: typeof it.url === 'string' ? it.url.trim() : '', author: typeof it.author === 'string' ? it.author.trim() : '',
+    repeat: it.kind === 'block' && Array.isArray(it.repeat) ? it.repeat.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) : [],
   };
   // 哪些字段是我们替模型补的默认值（不是对方说的）：预览里会标成「建议值」，改过就算确认
   item.inferred = [];
@@ -104,12 +106,18 @@ export function saveItems(items) {
       upsert('todos', { id: ex.id, due: it.date || ex.due || '', time: it.time || ex.time || '', priority: Number.isInteger(it.priority) ? it.priority : ex.priority });
       last = 'todos?open=' + ex.id; undos.push(() => upsert('todos', before)); autoBlock(ex.id, undos);
     }
-    else if (it.kind === 'todo') { const t = { id: uid(), title: it.title, done: false, priority: it.priority, due: it.date, time: it.time, tags: it.tags, area: '', note: it.body, created: todayStr() }; upsert('todos', t); last = 'todos?open=' + t.id; undos.push(() => remove('todos', t.id)); autoBlock(t.id, undos); }
+    else if (it.kind === 'todo') { const t = { id: uid(), title: it.title, done: false, priority: it.priority, due: it.date, time: it.time, tags: it.tags, area: '', note: it.body, created: todayStr() }; upsert('todos', t); last = 'todos?open=' + t.id; undos.push(() => remove('todos', t.id));
+      // 同一句话里又有一个同名的时间块（「明天六点整理材料」被拆成了待办 + 时间块）：就是同一件事，挂上去，不再另排一块
+      const twin = t.due && get().blocks.find((b) => b.date === t.due && !b.todoId && !b.rid && normT(b.title) === normT(t.title));
+      if (twin) { upsert('blocks', { id: twin.id, todoId: t.id }); undos.push(() => upsert('blocks', { id: twin.id, todoId: '' })); if (!t.time) upsert('todos', { id: t.id, time: twin.start }); } else autoBlock(t.id, undos); }
     else if (it.kind === 'block') {
       // 排的是一件已有的待办（标题一样）：时间块挂到那条待办上，待办的日期 / 时间也改成这块的——待办列表、总览卡片、时间线是同一件事
       const td = (it.todoRef && !used.has(it.todoRef) && get().todos.find((x) => x.id === it.todoRef && !x.done)) || matchTodo(it.title, it.date, used);
       if (td && it.date < todayStr() && td.due && td.due < todayStr()) it = { ...it, date: todayStr() }; // 过期的事排到过去的日子：放到今天
-      const b = { id: uid(), date: it.date, start: it.start, end: it.end, title: it.title, kind: it.kindV, note: it.body, ...(td ? { todoId: td.id } : {}) }; upsert('blocks', b); last = 'plan/day?d=' + b.date; undos.push(() => remove('blocks', b.id));
+      // 这件待办那天已经在日历上了（刚才顺手排的）：改那一块的时间，不再多放一块
+      const had = td && !stepsOf(td).length ? get().blocks.find((x) => x.todoId === td.id && x.date === it.date) : null;
+      const b = had ? { ...had, start: it.start, end: it.end } : { id: uid(), date: it.date, start: it.start, end: it.end, title: it.title, kind: it.kindV, note: it.body, ...(td ? { todoId: td.id } : {}) }; upsert('blocks', b); last = 'plan/day?d=' + b.date; undos.push(had ? () => upsert('blocks', had) : () => remove('blocks', b.id));
+      if (!td && !had && it.repeat && it.repeat.length) { const made = setRepeat(get().blocks.find((x) => x.id === b.id) || b, it.repeat); undos.push(() => made.forEach((x) => remove('blocks', x.id))); }
       if (td) { used.add(td.id); const before = { id: td.id, due: td.due || '', time: td.time || '' }; upsert('todos', { id: td.id, due: it.date, time: it.start }); undos.push(() => upsert('todos', before)); }
     }
     else if (it.kind === 'goal') { const mk = it.date ? it.date.slice(0, 7) : monthKey(); const g = { id: uid(), title: it.title, area: '', why: it.body || '', krs: it.subitems.map((text) => ({ id: uid(), text, done: false })), progress: 0 }; update((d) => { d.goals[mk] = d.goals[mk] || []; d.goals[mk].push(g); }); last = 'plan/month'; undos.push(() => update((d) => { if (d.goals[mk]) d.goals[mk] = d.goals[mk].filter((x) => x.id !== g.id); })); }

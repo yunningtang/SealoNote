@@ -3,12 +3,14 @@
 import { html, useState, useMemo, useEffect, useRef } from '../../vendor/preact.js';
 import { useStore, upsert, remove, get } from '../store.js';
 import { Icon, IconBtn, Btn, Seg, Collapse, Empty } from '../ui.js';
-import { todayStr, addDays, parseDate, WEEKDAY, sortBy, lsGet, lsSet, timeToMin, pad, PRIORITY, allKinds, kindColor } from '../util.js';
+import { uid, todayStr, addDays, parseDate, WEEKDAY, sortBy, lsGet, lsSet, timeToMin, pad, PRIORITY, allKinds, kindColor } from '../util.js';
 import { onDay, isDropped } from '../remind.js';
-import { TodoItem, TodoModal, QuickAdd, moveOverdueToday } from './todos.js';
-import { Timeline, BlockModal } from './planner.js';
+import { TodoItem, TodoModal, QuickAdd, moveOverdueToday, todoMenu } from './todos.js';
+import { Timeline, BlockModal, blockMenuItems } from './planner.js';
+import { ctxMenu } from '../ctx.js';
+import { askPrompt } from '../confirm.js';
 import { dragProps, dropProps } from '../dnd.js';
-import { scheduleTodo, unplanned, planDay } from '../schedule.js';
+import { scheduleTodo, unplanned, planDay, missedBlocks, replanMissed } from '../schedule.js';
 import { toast } from '../nav.js';
 
 const HOUR_H = 52;
@@ -36,25 +38,37 @@ function Row({ t, onEdit, time, onUnplan, day }) {
 const shiftMonth = (d, k) => { const x = parseDate(d); const t = new Date(x.getFullYear(), x.getMonth() + k, 1); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-01`; };
 // 一整个月：每天一格，格子里是那天的时间块（带时间）和还没做完的待办；点一格 = 左边看那天，双击 = 打开那天的时间线；
 // 把左边的待办拖到某一格 = 改到那天
-function MonthGrid({ s, from, day, today, onPick, onOpenDay, onBlock, onTodo }) {
+const norm = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
+function MonthGrid({ s, from, day, today, onPick, onOpenDay, onBlock, onTodo, onNewBlock }) {
   const first = from.slice(0, 7) + '-01'; const fd = parseDate(first);
   const start = addDays(first, -((fd.getDay() + 6) % 7));
   const last = new Date(fd.getFullYear(), fd.getMonth() + 1, 0).getDate();
   const weeks = Math.ceil(((fd.getDay() + 6) % 7 + last) / 7);
   const cells = Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i));
   const MAX = 4;
-  const items = useMemo(() => { const m = {}; for (const d of cells) m[d] = []; for (const b of s.blocks) { if (b.pomo || !m[b.date]) continue; m[b.date].push({ k: 'b', b, t: b.start || '' }); } for (const t of s.todos) { if (t.done || !t.due) continue; for (const d of cells) if (onDay(t, d) && !m[d].some((x) => x.k === 'b' && x.b.todoId === t.id)) m[d].push({ k: 't', t, tm: t.time || '99:99' }); } for (const d of cells) m[d].sort((a, b) => (a.k === 'b' ? a.t : a.tm) < (b.k === 'b' ? b.t : b.tm) ? -1 : 1); return m; }, [s.blocks, s.todos, from]);
+  const items = useMemo(() => { const m = {}; for (const d of cells) m[d] = []; for (const b of s.blocks) { if (b.pomo || !m[b.date]) continue; m[b.date].push({ k: 'b', b, t: b.start || '' }); } for (const t of s.todos) { if (t.done || !t.due) continue; for (const d of cells) if (onDay(t, d) && !m[d].some((x) => x.k === 'b' && (x.b.todoId === t.id || norm(x.b.title) === norm(t.title)))) m[d].push({ k: 't', t, tm: t.time || '99:99' }); } for (const d of cells) m[d].sort((a, b) => (a.k === 'b' ? a.t : a.tm) < (b.k === 'b' ? b.t : b.tm) ? -1 : 1); return m; }, [s.blocks, s.todos, from]);
   // 和「计划 → 月时间线」同一套格子（周一…周日、左上角日期、今天蓝色圆点、彩色时间块条），只多了待办（空心圈）和「左边看哪天」的选中
   const mins = (b) => Math.max(0, timeToMin(b.end) - timeToMin(b.start));
+  const lbl = (d) => `${Number(d.slice(5, 7))}月${Number(d.slice(8))}日 ${wd(d)}`;
+  // 格子空白处右键：在这天加东西；条目上右键：改它
+  const cellMenu = (e, d) => { onPick(d); const free = s.todos.filter((t) => !t.done && !t.due).slice(0, 8); ctxMenu(e, [
+    { label: '加一个时间块', icon: 'plus', onClick: () => onNewBlock(d) },
+    { label: '加一件待办', icon: 'checksq', onClick: async () => { const v = await askPrompt('', '', { title: `${lbl(d)}的待办`, placeholder: '要做什么' }); if (v && v.trim()) upsert('todos', { id: uid(), title: v.trim(), done: false, priority: 2, due: d, time: '', tags: [], area: '', note: '', created: todayStr(), steps: [] }); } },
+    free.length > 0 && { label: '把没排日期的待办放到这天', icon: 'calendar', sub: free.map((t) => ({ label: t.title, onClick: () => upsert('todos', { id: t.id, due: d }) })) },
+    d >= today && unplanned(d, s).length > 0 && { label: '一键排好这天', icon: 'sparkle', onClick: () => { const r = planDay(d); toast(r.n ? `排进了 ${r.n} 段${r.left ? `，还有 ${r.left} 件排不下` : ''}` : '这天剩下的时间排不下了', r.n ? { label: '撤销', onClick: r.undo } : undefined); } },
+    'sep',
+    { label: '打开这天的时间线', icon: 'clock', onClick: () => onOpenDay(d) },
+  ], lbl(d)); };
+  const evMenu = (e, x) => { e.stopPropagation(); if (x.k === 'b') ctxMenu(e, blockMenuItems(x.b, { onEdit: onBlock }), `${x.b.start}–${x.b.end || ''} ${x.b.title || ''}`); else ctxMenu(e, todoMenu(x.t, onTodo), x.t.title); };
   return html`<div class="tdm-month mv-card">
     <div class="mv-head">${WEEKDAY.map((w, i) => html`<span key=${w} class=${i >= 5 ? 'wkend' : ''}>${w}</span>`)}</div>
     <div class="mv-grid" style=${`--weeks:${weeks}`}>${cells.map((d, i) => { const list = items[d] || []; const out = d.slice(0, 7) !== first.slice(0, 7); const more = list.length - MAX; const tot = list.reduce((n, x) => n + (x.k === 'b' && x.b.end ? mins(x.b) : 0), 0);
-      return html`<div key=${d} class=${'mv-cell' + (out ? ' out' : '') + (d === today ? ' today' : '') + (d === day ? ' sel' : '') + (i % 7 >= 5 ? ' wkend' : '') + (d < today ? ' past' : '')} onClick=${() => onPick(d)} onDblClick=${() => onOpenDay(d)} title="点一下：左边看这天；双击：打开这天的时间线" ...${dropProps(['todo'], (x) => { const t = get().todos.find((y) => y.id === x.id); if (t) upsert('todos', { id: t.id, due: d, ...(t.dueEnd ? { dueEnd: '' } : {}) }); onPick(d); })}>
+      return html`<div key=${d} class=${'mv-cell' + (out ? ' out' : '') + (d === today ? ' today' : '') + (d === day ? ' sel' : '') + (i % 7 >= 5 ? ' wkend' : '') + (d < today ? ' past' : '')} onClick=${() => onPick(d)} onDblClick=${() => onOpenDay(d)} onContextMenu=${(e) => cellMenu(e, d)} ...${dropProps(['todo'], (x) => { const t = get().todos.find((y) => y.id === x.id); if (t) upsert('todos', { id: t.id, due: d, ...(t.dueEnd ? { dueEnd: '' } : {}) }); onPick(d); })}>
         <div class="mv-top"><span class="mv-num">${Number(d.slice(8)) === 1 ? `${Number(d.slice(5, 7))}月1日` : Number(d.slice(8))}</span>${tot > 0 && html`<span class="mv-total">${(tot / 60).toFixed(tot % 60 ? 1 : 0)}h</span>`}</div>
         <div class="mv-items">
           ${list.slice(0, more > 0 ? MAX - 1 : MAX).map((x) => x.k === 'b'
-            ? html`<button type="button" key=${x.b.id} class="mv-ev" style=${`--c:${kindColor(x.b.kind || 'focus')}`} title=${`${x.b.title} ${x.b.start}–${x.b.end || ''}`} onClick=${(e) => { e.stopPropagation(); onBlock(x.b); }}><span class="mv-t">${x.b.start}</span>${x.b.title || '（未命名）'}</button>`
-            : html`<button type="button" key=${x.t.id} class="mv-ev todo" title=${'待办：' + x.t.title} onClick=${(e) => { e.stopPropagation(); onTodo(x.t); }}><i class="mv-ck"></i>${x.t.time && html`<span class="mv-t">${x.t.time}</span>`}<span class="mv-tt">${x.t.title}</span></button>`)}
+            ? html`<button type="button" key=${x.b.id} class="mv-ev" style=${`--c:${kindColor(x.b.kind || 'focus')}`} title=${`${x.b.title} ${x.b.start}–${x.b.end || ''}`} onClick=${(e) => { e.stopPropagation(); onBlock(x.b); }} onContextMenu=${(e) => evMenu(e, x)}><span class="mv-t">${x.b.start}</span>${x.b.title || '（未命名）'}</button>`
+            : html`<button type="button" key=${x.t.id} class="mv-ev todo" title=${'待办：' + x.t.title} onClick=${(e) => { e.stopPropagation(); onTodo(x.t); }} onContextMenu=${(e) => evMenu(e, x)}><i class="mv-ck"></i>${x.t.time && html`<span class="mv-t">${x.t.time}</span>`}<span class="mv-tt">${x.t.title}</span></button>`)}
           ${more > 0 && html`<button type="button" class="mv-more" onClick=${(e) => { e.stopPropagation(); onOpenDay(d); }}>还有 ${more + 1} 项</button>`}
         </div>
       </div>`; })}</div>
@@ -155,6 +169,7 @@ export default function TodayView({ route } = {}) {
       <div class="td-sum">${sumLine}</div>
       <${QuickAdd} key=${day} defaults=${{ due: day }} placeholder=${`给${dayLabel(day)}加一件事…（回车）`} />
       <div class="td-scroll">
+        ${day === today && missedBlocks(s).length > 0 && html`<div class="tl-sync td-missed"><${Icon} name="clock" size=${13} /><span>${missedBlocks(s).length} 段已经过了点，还没做完</span><button type="button" onClick=${() => { const r = replanMissed(); toast(r.n ? `挪到了后面，${r.first} 开始${r.left ? `；还有 ${r.left} 段今天放不下` : ''}` : '今天后面没有空档了', r.n ? { label: '撤销', onClick: r.undo } : undefined); }}>顺延到后面</button></div>`}
         ${L.late.length > 0 && html`<${Section} title="逾期" n=${L.late.length} open=${open.late} onToggle=${() => tog('late')} act=${html`<button type="button" class="td-act" onClick=${() => moveOverdueToday(L.late)}>全部挪到今天</button>`}>
           ${L.late.map((t) => html`<${Row} key=${t.id} t=${t} onEdit=${setTEdit} />`)}
         <//>`}
@@ -176,7 +191,7 @@ export default function TodayView({ route } = {}) {
 
     <section class="td-cal card">
       <div class="td-cal-h"><h3>${isMonth ? `${ym.getFullYear()}年${ym.getMonth() + 1}月` : '时间线'}</h3>${!isMonth && html`<span class="muted small">${ym.getFullYear()}年${ym.getMonth() + 1}月</span>`}</div>
-      ${isMonth ? html`<${MonthGrid} s=${s} from=${from} day=${day} today=${today} onPick=${setDay} onOpenDay=${(d) => { setDays(1); setFrom(d); setDay(d); }} onBlock=${(b) => setBlk({ block: b })} onTodo=${setTEdit} />` : html`<div class="td-cols">
+      ${isMonth ? html`<${MonthGrid} s=${s} from=${from} day=${day} today=${today} onPick=${setDay} onOpenDay=${(d) => { setDays(1); setFrom(d); setDay(d); }} onBlock=${(b) => setBlk({ block: b })} onTodo=${setTEdit} onNewBlock=${(d) => setBlk({ date: d, start: '09:00', kind: '' })} />` : html`<div class="td-cols">
       <div class="td-days">
         <span class="td-gut"></span>
         ${days.map((d) => html`<button type="button" key=${d} class=${'td-day' + (d === today ? ' today' : '') + (d === day ? ' sel' : '')} title="在左边看这天的待办" onClick=${() => setDay(d)}>
