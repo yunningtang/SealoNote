@@ -23,7 +23,7 @@ import { loadThree, buildSeal } from './seal3d.js';
 import { WinControls } from './winctl.js';
 import { scheduleTodo, dayHours } from './schedule.js';
 import { setRepeat, repText } from './repeat.js';
-import { findIssues, fixIssue, wantsTidy } from './tidy.js';
+import { findIssues, fixIssue, wantsTidy, tidyList, issuesFromGroups } from './tidy.js';
 export { loadThree, buildSeal };
 
 const S = 88, M = 18; // fab size / margin
@@ -328,7 +328,7 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     let lookX = 0, lookY = 0, squash = 0, sqv = 0, hop = 0, hopV = 0, flap = 0, happy = 0;
     let tuckK = 0; // 0 露出 → 1 贴边，缓动
     let lastTf = '';
-    const place = () => { const want = tucked && !dragging && !openRef.current ? 1 : 0; tuckK += (want - tuckK) * .12; if (Math.abs(want - tuckK) < .005) tuckK = want; const off = (tx === M ? -(S - 34) : (S - 34)) * tuckK; const wantK = api.current.dockEl && openRef.current ? .8 : 1; dockK += (wantK - dockK) * .12; if (Math.abs(wantK - dockK) < .003) dockK = wantK; const tf = `translate(${x + off}px,${y}px)` + (dockK !== 1 ? ` scale(${dockK.toFixed(3)})` : ''); if (tf !== lastTf) { lastTf = tf; fab.style.transform = tf; } fab.style.opacity = String(1 - tuckK * .25); };
+    const place = () => { const want = tucked && !dragging && !openRef.current ? 1 : 0; tuckK += (want - tuckK) * .12; if (Math.abs(want - tuckK) < .005) tuckK = want; const off = (tx === M ? -(S - 34) : (S - 34)) * tuckK; const wantK = api.current.dockEl && openRef.current ? .8 : 1; dockK += (wantK - dockK) * .12; if (Math.abs(wantK - dockK) < .003) dockK = wantK; const dpr = window.devicePixelRatio || 1; const tf = `translate(${Math.round((x + off) * dpr) / dpr}px,${Math.round(y * dpr) / dpr}px)` + (dockK !== 1 ? ` scale(${dockK.toFixed(3)})` : ''); if (tf !== lastTf) { lastTf = tf; fab.style.transform = tf; } fab.style.opacity = String(1 - tuckK * .25); };
     api.current.reset = () => { try { localStorage.removeItem('ytos.seal'); } catch {} perch = null; savePerch(); tx = innerWidth - S - M; ty = innerHeight - S - M - bottomPad(); tucked = false; sqv += .1; };
     place();
     const posPanel = () => {
@@ -726,9 +726,21 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     if (!openRef.current) setBadge((b) => b + 1);
     api.current.happy && api.current.happy(1.2);
   };
-  const tidy = () => {
-    const list = findIssues();
-    push({ who: 'bot', text: list.length ? `看了一遍没做完的待办和今天往后的日历，有 ${list.length} 处可以整理：` : '看了一遍没做完的待办和今天往后的日历，没发现重复或者时间撞了的。', tidy: list.length ? { list, done: {} } : null });
+  const tidy = async () => {
+    const local = findIssues(); const useAI = aiEnabled(loginState()); const { list, map } = tidyList();
+    const head = (n, ai) => n ? `看了一遍没做完的待办和今天往后的日历，有 ${n} 处可以整理：` : `看了一遍没做完的待办和今天往后的日历，没发现重复或者时间撞了的${ai ? '，意思相近的也没有' : ''}。`;
+    if (!useAI || list.length < 2) { push({ who: 'bot', text: head(local.length, false), tidy: local.length ? { list: local, done: {} } : null }); api.current.happy && api.current.happy(1.2); return; }
+    // 先把本地找到的放出来，再让 AI 补上「意思一样、写法不同」的
+    const mid = push({ who: 'bot', text: local.length ? head(local.length, false) : '字面上重复的和时间撞了的没有。再看看有没有意思一样、只是写法不同的…', tidy: { list: local, done: {}, more: true } });
+    let extra = [], failed = false;
+    try {
+      const now = new Date();
+      const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', ...aiHeaders() }, signal: AbortSignal.timeout(60000), body: JSON.stringify({ mode: 'tidy', text: '帮我看看有没有其实是同一件事的', lang: document.documentElement.lang === 'en' ? 'en' : undefined, context: { today: todayStr(), weekday: WEEKDAY_SUN[now.getDay()], now: `${pad(now.getHours())}:${pad(now.getMinutes())}`, list } }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && Array.isArray(j.groups)) { recordUsage(j); extra = issuesFromGroups(j.groups, map, local); } else failed = true;
+    } catch { failed = true; }
+    const n = local.length + extra.length;
+    setMsgs((arr) => arr.map((x) => x.id === mid ? { ...x, text: head(n, !failed) + (failed ? '（意思相近的这次没查成，AI 没连上。）' : ''), tidy: n ? { ...x.tidy, list: [...x.tidy.list, ...extra], more: false } : null } : x));
     api.current.happy && api.current.happy(1.2);
   };
   const tidyFix = (m, it) => {
@@ -764,7 +776,7 @@ export function Seal({ ghost = false, standalone = false } = {}) {
     const hb = (e) => { setOpen(true); const t = e.detail; if (t) setTimeout(() => breakdown(t), 60); };
     const ho = (e) => { const d = e.detail || {}; if (d.mode) setMode(d.mode); setView('chat'); setOpen(true); if (d.text) setTimeout(() => { setTxt(d.text); if (d.cmode !== undefined) setCmode(d.cmode); inRef.current && inRef.current.focus(); }, 60); else setTimeout(() => inRef.current && inRef.current.focus(), 60); };
     // 桌面汤圆上点「聊天」：不再另开窗口，在主窗口里打开对话
-    const hs = (e) => { if (e.key === 'ytos.seal.openReq' && e.newValue && !standalone) ho({ detail: { mode: 'full' } }); };
+    const hs = (e) => { if (e.key === 'ytos.seal.openReq' && e.newValue && !standalone) ho({ detail: { mode: 'big' } }); };
     window.addEventListener('storage', hs);
     window.addEventListener('seal:open', ho);
     window.addEventListener('seal:ask', h); window.addEventListener('seal:breakdown', hb); return () => { window.removeEventListener('seal:open', ho); window.removeEventListener('storage', hs); window.removeEventListener('seal:ask', h); window.removeEventListener('seal:breakdown', hb); };
@@ -907,9 +919,10 @@ export function Seal({ ghost = false, standalone = false } = {}) {
           ${m.tidy && html`<div class="ac tidy">
             <div class="ac-h"><span>可以整理的</span><small>${m.tidy.list.length} 处</small></div>
             ${m.tidy.list.map((it) => { const d = m.tidy.done[it.id]; return html`<div class=${'tidy-row ' + (d ? 'done' : '')} key=${it.id}>
-              <div class="tidy-b"><b>${it.title}</b>${it.lines.map((l, i) => html`<span key=${i}>${l}</span>`)}</div>
+              <div class="tidy-b"><b>${it.title}${it.ai && html`<i class="tidy-ai">汤圆判断</i>`}</b>${it.lines.map((l, i) => html`<span key=${i}>${l}</span>`)}${it.why && html`<span class="tidy-why">${it.why}</span>`}</div>
               ${d ? html`<span class="tidy-ok"><${Icon} name="check" size=${12} />${d}${undoRef.current[m.id + it.id] && html`<button type="button" onClick=${() => tidyUndo(m, it)}>撤销</button>`}</span>` : html`<button type="button" class="btn sm" onClick=${() => tidyFix(m, it)}>${it.act}</button>`}
             </div>`; })}
+            ${m.tidy.more && html`<div class="tidy-row tidy-more"><span class="tidy-b"><span>正在看有没有意思一样、写法不同的…</span></span></div>`}
             ${m.tidy.list.some((it) => !m.tidy.done[it.id]) && m.tidy.list.length > 1 && html`<div class="ac-f"><span class="flex1"></span><button class="btn primary sm" onClick=${() => tidyAll(m)}>全部照做</button></div>`}
           </div>`}
           ${m.stuck && m.stuck.src === 'local' && html`<div class="sm-note">没接 AI，这是简单版的建议。</div>`}

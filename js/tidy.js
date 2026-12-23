@@ -47,6 +47,30 @@ export function findIssues(s = get()) {
   return out.slice(0, 20);
 }
 
+// 给 AI 看的清单（短编号，省字数），和把 AI 分的组变成能一键做掉的条目
+export function tidyList(s = get()) {
+  const today = todayStr(); const map = {}; const list = [];
+  s.todos.filter((t) => !t.done).slice(0, 90).forEach((t, i) => { const k = 't' + (i + 1); map[k] = { todo: t }; list.push({ k, title: t.title, date: t.due || '', time: t.time || '' }); });
+  s.blocks.filter((b) => b.date >= today && timed(b)).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 60).forEach((b, i) => { const k = 'b' + (i + 1); map[k] = { block: b }; list.push({ k, title: b.title, date: b.date, time: `${b.start}–${b.end}` }); });
+  return { list, map };
+}
+export function issuesFromGroups(groups, map, have = []) {
+  const s = get(); const out = []; const seen = new Set(have.flatMap((it) => [it.keep, ...(it.drop || []), it.block, it.todo].filter(Boolean)));
+  for (const g of groups || []) {
+    const xs = g.ids.map((k) => map[k]).filter(Boolean); const ts = xs.filter((x) => x.todo).map((x) => x.todo).filter((t) => !seen.has(t.id)), bs = xs.filter((x) => x.block).map((x) => x.block).filter((b) => !seen.has(b.id));
+    if (ts.length >= 2) {
+      const score = (x) => stepsOf(x).length * 4 + (x.due ? 2 : 0) + (x.time ? 1 : 0) + (x.note ? 1 : 0); const keep = [...ts].sort((a, b) => score(b) - score(a))[0];
+      ts.forEach((t) => seen.add(t.id));
+      out.push({ id: 'AT' + ts.map((x) => x.id).sort().join(), type: 'todos', ai: true, why: g.why, title: `${ts.length} 条待办像是同一件事`, lines: ts.map((x) => `${x.title}${x.due ? ' · ' + day(x.due) : ''}${x.id === keep.id ? '（留这条）' : ''}`), act: '合并成一条', keep: keep.id, drop: ts.filter((x) => x.id !== keep.id).map((x) => x.id) });
+    }
+    // 一条待办 + 同一天一个没连上的时间块
+    const t = ts[0] || xs.filter((x) => x.todo).map((x) => x.todo)[0];
+    for (const b of bs) { if (!t || b.todoId || b.rid || (t.due && t.due !== b.date) || s.blocks.some((y) => y.todoId === t.id && y.date === b.date)) continue; seen.add(b.id);
+      out.push({ id: 'AL' + b.id + t.id, type: 'link', ai: true, why: g.why, title: `${day(b.date)}「${b.title}」像是记了两遍`, lines: [`待办：${t.title}${t.time ? ' · ' + t.time : ''}`, `时间块：${b.start}–${b.end} ${b.title}`], act: '算成同一件事', block: b.id, todo: t.id }); break; }
+  }
+  return out;
+}
+
 // 做掉一条，返回 { text, undo }；数据已经变了（东西没了）就返回 null
 export function fixIssue(it) {
   const s = get();
@@ -66,8 +90,8 @@ export function fixIssue(it) {
   }
   if (it.type === 'link') {
     const b = s.blocks.find((x) => x.id === it.block), t = s.todos.find((x) => x.id === it.todo); if (!b || !t) return null;
-    const bt = t.time || ''; upsert('blocks', { id: b.id, todoId: t.id }); upsert('todos', { id: t.id, time: b.start });
-    return { text: '连上了，日历和待办是同一件事了', undo: () => { upsert('blocks', { id: b.id, todoId: '' }); upsert('todos', { id: t.id, time: bt }); } };
+    const bt = t.time || ''; upsert('blocks', { id: b.id, todoId: t.id }); const bd = t.due || ''; upsert('todos', { id: t.id, time: b.start, due: b.date });
+    return { text: '连上了，日历和待办是同一件事了', undo: () => { upsert('blocks', { id: b.id, todoId: '' }); upsert('todos', { id: t.id, time: bt, due: bd }); } };
   }
   if (it.type === 'clash') {
     const b = s.blocks.find((x) => x.id === it.block); if (!b) return null;

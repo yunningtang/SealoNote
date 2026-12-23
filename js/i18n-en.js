@@ -3045,4 +3045,6 @@ export const PATTERNS = {
   "这条已经不在了": "Already gone",
   "连上了，日历和待办是同一件事了": "Linked: the block and the to-do are one thing now",
   "这天后面没有放得下的空档了": "No later slot fits that day",
+  "汤圆判断": "AI",
+  "正在看有没有意思一样、写法不同的…": "Checking for same-meaning items…",
 };

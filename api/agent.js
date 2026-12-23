@@ -176,6 +176,19 @@ const STEP = {
   properties: { title: { type: 'string' }, minutes: { type: 'integer' }, kind: { type: 'string', enum: ['语言', '思考', '记忆', '动手'] }, hint: S_OR_NULL },
 };
 const SCHEMA_STUCK = { type: 'object', additionalProperties: false, required: ['reply', 'first', 'tip', 'next_steps'], properties: { reply: { type: 'string' }, first: { type: 'object', additionalProperties: false, required: ['title', 'minutes'], properties: { title: { type: 'string' }, minutes: { type: 'integer' } } }, tip: S_OR_NULL, next_steps: { type: 'array', items: { type: 'string' } } } };
+// ---- 整理：找出意思相同、只是写法不同的条目（字面一样的本地已经找过了） ----
+const SYSTEM_TIDY = `${PERSONA}
+
+对方让你整理待办和日历。<context> 里是一张清单，每行一个编号：t 开头是待办，b 开头是日历上的时间块。
+找出「其实是同一件事、被记了不止一遍」的条目，放进 groups，每组是一串编号加一句原因。
+判断标准要严：
+- 同一个动作、同一个对象才算同一件事（「买牛奶」和「去超市补点奶」算；「修改简历」和「改简历」算）。
+- 只是主题相关不算（「读论文 A」和「读论文 B」、「写论文」和「改论文」、「联系导师」和「回导师邮件」都不算）。
+- 一个时间块和一条待办，日期相同、说的是同一件事，可以放一组。两个时间块如果在不同的日子，不算重复。
+- 重复的日程（每周的课）不同日期的各次不算重复。
+- 拿不准就不要放。没有就返回空数组，这是正常结果。
+reply 一句话说结果，不要逐条复述。`;
+const SCHEMA_TIDY = { type: 'object', additionalProperties: false, required: ['reply', 'groups'], properties: { reply: { type: 'string' }, groups: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['ids', 'why'], properties: { ids: { type: 'array', items: { type: 'string' } }, why: { type: 'string' } } } } } };
 const SCHEMA_DOC = { type: 'object', additionalProperties: false, required: ['reply', 'markdown'], properties: { reply: { type: 'string' }, markdown: S_OR_NULL } };
 const SCHEMA_BREAKDOWN = { type: 'object', additionalProperties: false, required: ['reply', 'goal', 'steps'], properties: { reply: { type: 'string' }, goal: S_OR_NULL, steps: { type: 'array', items: STEP } } };
 
@@ -270,6 +283,7 @@ const JSON_HINT = {
   capture: '只输出一个 JSON 对象：{"intent": "chat|capture|plan|modify", "reply": "...", "items": [...]}，每个 item 含 ref,kind,title,subitems,url,author,date,time,start,end,repeat,priority,tags,block_kind,notebook,body（没有就 null，tags、subitems、repeat 是数组）。不要输出 JSON 之外的任何文字。',
   doc: '只输出一个 JSON 对象：{"reply": "...", "markdown": "..."}（不需要改正文时 markdown 为 null）。markdown 字符串里的换行写成 \\n。不要输出 JSON 之外的任何文字。',
   breakdown: '只输出一个 JSON 对象：{"reply": "...", "goal": "..." 或 null, "steps": [...]}，每个 step 含 title,minutes,kind,hint（hint 没有就 null）。不要输出 JSON 之外的任何文字。',
+  tidy: '只输出一个 JSON 对象：{"reply": "...", "groups": [{"ids": ["t1", "t4"], "why": "..."}]}（没有就是空数组）。不要输出 JSON 之外的任何文字。',
   stuck: '只输出一个 JSON 对象：{"reply": "...", "first": {"title": "...", "minutes": 5}, "tip": null, "next_steps": []}。不要输出 JSON 之外的任何文字。',
   learn: '只输出一个 JSON 对象：{"reply": "...", "title": "...", "cards": [{"type": "text|formula|steps|check|tip", "title": null, "body": null, "latex": null, "steps": [{"title": "...", "hint": null, "detail": null}], "question": null, "options": [], "answer": -1, "explain": null, "figure": null}], "quotes": [{"text": "材料原文", "label": "..."}]}。figure 是 JSON 字符串（里面的引号要转义）。字符串里的反斜杠要写成 \\\\（比如 LaTeX 的 \\\\frac），换行写成 \\n。不要输出 JSON 之外的任何文字。',
 };
@@ -322,6 +336,10 @@ function contextBlock(c, mode) {
     if (c.material) lines.push(`材料内容（节选）：\n<material>\n${String(c.material).slice(0, 16000)}\n</material>`);
     if (c.prior) lines.push(`之前这块画布上讲过的（节选）：\n${String(c.prior).slice(0, 3000)}`);
     if (c.focus) lines.push(`对方指着的这一步 / 这一段：\n${String(c.focus).slice(0, 1500)}`);
+    return lines.join('\n');
+  }
+  if (mode === 'tidy') {
+    lines.push('清单：\n' + (Array.isArray(c.list) ? c.list : []).slice(0, 150).map((x) => `${String((x && x.k) || '').slice(0, 6)} ${String((x && x.title) || '').slice(0, 80)}${x && x.date ? ' · ' + String(x.date).slice(0, 10) : ''}${x && x.time ? ' ' + String(x.time).slice(0, 11) : ''}`).join('\n'));
     return lines.join('\n');
   }
   if (mode === 'stuck') {
@@ -508,14 +526,14 @@ export default async function handler(req, res) {
 
 // 真正干活的部分，和 HTTP 分开，方便 tools/eval-agent.mjs 直接调用做评测
 export async function runAgent(body, cfg) {
-  const mode = ['breakdown', 'doc', 'stuck', 'learn', 'money', 'trip'].includes(body.mode) ? body.mode : 'capture';
+  const mode = ['breakdown', 'doc', 'stuck', 'learn', 'money', 'trip', 'tidy'].includes(body.mode) ? body.mode : 'capture';
   const text = String(body.text || '').trim().slice(0, mode === 'money' ? 20000 : 4000); // 记账：账单 / 邮件可能很长
   if (!text) return { status: 400, body: { error: 'text required' } };
   const history = mode === 'capture' || mode === 'trip' ? (Array.isArray(body.history) ? body.history : []).filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-8).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })) : [];
-  const system0 = { breakdown: SYSTEM_BREAKDOWN, doc: SYSTEM_DOC, stuck: SYSTEM_STUCK, learn: SYSTEM_LEARN, money: SYSTEM_MONEY, trip: SYSTEM_TRIP }[mode] || SYSTEM_CAPTURE;
+  const system0 = { breakdown: SYSTEM_BREAKDOWN, doc: SYSTEM_DOC, stuck: SYSTEM_STUCK, learn: SYSTEM_LEARN, money: SYSTEM_MONEY, trip: SYSTEM_TRIP, tidy: SYSTEM_TIDY }[mode] || SYSTEM_CAPTURE;
   // 界面是英文：给人看的字都用英文写（JSON 的键、枚举值不变）
   const system = body.lang === 'en' ? system0 + '\n\n界面语言：English。reply、title、steps、body、note 等所有给人看的文字都用英文写；JSON 的键、kind 等枚举值、日期时间格式保持原样。' : system0;
-  const schema = { breakdown: SCHEMA_BREAKDOWN, doc: SCHEMA_DOC, stuck: SCHEMA_STUCK, learn: SCHEMA_LEARN, money: SCHEMA_MONEY, trip: SCHEMA_TRIP }[mode] || SCHEMA_CAPTURE;
+  const schema = { breakdown: SCHEMA_BREAKDOWN, doc: SCHEMA_DOC, stuck: SCHEMA_STUCK, learn: SCHEMA_LEARN, money: SCHEMA_MONEY, trip: SCHEMA_TRIP, tidy: SCHEMA_TIDY }[mode] || SCHEMA_CAPTURE;
   // 学习画布可以带一张图（截图 / 拍的题）。DeepSeek 看不了图片
   const img = (mode === 'learn' || mode === 'money') && body.image && typeof body.image === 'object' && /^image\/(png|jpeg|webp|gif)$/.test(body.image.type) && typeof body.image.data === 'string' && /^[A-Za-z0-9+/=]+$/.test(body.image.data.slice(0, 200)) && body.image.data.length < 4.4e6 ? body.image : null;
   if (img && cfg.provider === 'deepseek') return { status: 400, body: { error: '现在用的是 DeepSeek，它看不了图片。可以把题目文字粘贴进来，或者在设置里换成 Claude', needVision: true } };
@@ -540,6 +558,10 @@ export async function runAgent(body, cfg) {
   if (mode === 'doc') {
     const md = typeof got.out.markdown === 'string' && got.out.markdown.trim() ? got.out.markdown.replace(/<[^>]+>/g, '').trim().slice(0, 12000) : null;
     return { status: 200, body: { ...base, markdown: md } };
+  }
+  if (mode === 'tidy') {
+    const groups = (Array.isArray(got.out.groups) ? got.out.groups : []).map((g) => ({ ids: [...new Set((Array.isArray(g && g.ids) ? g.ids : []).map((x) => str(x, 6)).filter((x) => x && /^[tb]\d+$/.test(x)))].slice(0, 6), why: str(g && g.why, 80) || '' })).filter((g) => g.ids.length >= 2).slice(0, 12);
+    return { status: 200, body: { ...base, groups } };
   }
   if (mode === 'stuck') {
     const f = got.out.first && typeof got.out.first === 'object' ? got.out.first : {};

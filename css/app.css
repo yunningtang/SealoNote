@@ -6118,3 +6118,11 @@ html[data-tone="moss"][data-skin="glass"] .sx-sw.on{background:var(--blue)}
 .tidy-row .btn{flex:none;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tidy-row.done .tidy-b{opacity:.5}
 .tidy-ok{flex:none;max-width:50%;display:inline-flex;align-items:center;gap:5px;font-size:.75rem;color:var(--green)}.tidy-ok button{border:0;background:none;font:inherit;color:var(--text-3);cursor:pointer;text-decoration:underline;padding:0 0 0 4px}
+.tidy-ai{font-style:normal;font-weight:500;font-size:.6875rem;color:var(--text-3);border:1px solid var(--line-2);border-radius:999px;padding:0 6px;margin-left:6px}
+.tidy-why{font-style:italic}.tidy-more span{color:var(--text-3)}
+/* 居中用的 translate(-50%) 在宽高是奇数时会落在半个像素上，整窗的字和图都会发虚：取整；全屏直接贴边，不用 transform */
+.seal-panel.big:not(.pinned){left:round(down,50%,1px)!important;top:round(down,50%,1px)!important;transform:translate(round(-50%,1px),round(-50%,1px))}
+.seal-panel.big:not(.pinned).closed{transform:translate(round(-50%,1px),round(-50%,1px)) scale(.94)}
+.seal-panel.full,.seal-panel.big.full:not(.pinned){left:12px!important;top:12px!important;transform:none}
+.seal-panel.full.closed,.seal-panel.big.full:not(.pinned).closed{transform:scale(.97)}
+@media (max-width:900px){.seal-panel.full,.seal-panel.big.full:not(.pinned){left:8px!important}}
