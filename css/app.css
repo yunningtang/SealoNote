@@ -6215,3 +6215,9 @@ html[data-tone="moss"][data-skin="glass"] .side-now{background:rgba(255,255,255,
 html[data-tone="moss"][data-skin="glass"] .sn-prog{background:rgba(255,255,255,.14)}
 html[data-tone="moss"][data-skin="glass"] .sn-foot{border-top-color:rgba(255,255,255,.12)}
 @media(hover:hover){html[data-tone="moss"][data-skin="glass"] .side-now:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);box-shadow:none}}
+/* 「正在做」卡片：不要左边的色条。类型只留一个小圆点，进度条和状态点用墨色 */
+.sn-b{gap:4px}.sn-b small{display:flex;align-items:center;gap:6px}
+.sn-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--c)}
+.sn-b b{font-size:.9375rem}
+.sn-prog i{background:var(--text-2)}
+.side-now.on .sn-st i{background:var(--text-2)}
