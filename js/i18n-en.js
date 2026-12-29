@@ -3047,4 +3047,10 @@ export const PATTERNS = {
   "这天后面没有放得下的空档了": "No later slot fits that day",
   "汤圆判断": "AI",
   "正在看有没有意思一样、写法不同的…": "Checking for same-meaning items…",
+  "{0}月要付": "Due in month {0}",
+  "这个月": "This month",
+  "看整月": "Whole month",
+  "这个月没有要扣费的。": "Nothing renews this month.",
+  "{0} 次扣费": "{0} renewals",
+  "{0} 个订阅没填扣费日，不在日历上": "{0} subscriptions have no renewal date",
 };

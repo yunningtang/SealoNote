@@ -2,7 +2,7 @@
 import { html, useState, useMemo, useEffect, useRef } from '../../vendor/preact.js';
 import { useStore, upsert, removeUndo, get } from '../store.js';
 import { Icon, IconBtn, Btn, Card, Modal, Field, Tag, Empty, Seg, Progress, Select, DateInput } from '../ui.js';
-import { uid, todayStr, addDays, pickFile, imageToDataUrl, fmtShort, relDay } from '../util.js';
+import { uid, todayStr, addDays, pickFile, imageToDataUrl, fmtShort, relDay, pad, WEEKDAY } from '../util.js';
 import { ctxMenu } from '../ctx.js';
 import { go, toast } from '../nav.js';
 import { askPrompt, askConfirm } from '../confirm.js';
@@ -153,6 +153,47 @@ function TxnModal({ s, c, item, onClose }) {
 }
 
 /* ---------------- 订阅 ---------------- */
+// 订阅的小方块：名字的第一个字，颜色按名字固定（不用各家的商标）
+const TILE = ['#2f6fed', '#111418', '#d9483b', '#2d8f88', '#8a5cf5', '#c9861a', '#3a7d44', '#c2477f', '#4a5568', '#0e7fa8'];
+const tileOf = (name) => { let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return TILE[h % TILE.length]; };
+function SubTile({ x, size = 30 }) { const ch = [...String(x.name || '?').trim()][0] || '?'; return html`<span class="sc-tile" style=${`--tc:${tileOf(x.name)};width:${size}px;height:${size}px;font-size:${Math.round(size * .45)}px`}>${ch.toUpperCase()}</span>`; }
+// 订阅日历：左边一本月历，哪天扣费就在哪天放小方块；右边是这个月一共要付多少，和按日期排的每一笔
+function SubCalendar({ s, c, onEdit, onAdd }) {
+  const today = todayStr(); const [mk, setMk] = useState(today.slice(0, 7)); const [pick, setPick] = useState('');
+  const [y, m] = mk.split('-').map(Number); const days = M.daysInMonth(mk);
+  const list = useMemo(() => M.chargesIn(s, mk), [s.subs, mk]);
+  const byDay = {}; for (const ch of list) (byDay[ch.date] = byDay[ch.date] || []).push(ch);
+  const known = list.filter((ch) => +ch.sub.amount > 0); const total = known.reduce((n, ch) => n + M.conv(ch.sub.amount, ch.sub.cur || c.base, c.base, c.rates), 0);
+  const left = known.filter((ch) => ch.date >= today).reduce((n, ch) => n + M.conv(ch.sub.amount, ch.sub.cur || c.base, c.base, c.rates), 0);
+  const shift = (n) => { const d = new Date(y, m - 1 + n, 1); setMk(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); setPick(''); };
+  const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7; const prevDays = new Date(y, m - 1, 0).getDate();
+  const cells = []; for (let i = 0; i < lead; i++) cells.push({ out: true, n: prevDays - lead + 1 + i });
+  for (let d = 1; d <= days; d++) cells.push({ n: d, date: `${mk}-${pad(d)}` });
+  while (cells.length % 7) cells.push({ out: true, n: cells.length - lead - days + 1 });
+  const shown = pick ? list.filter((ch) => ch.date === pick) : [...list.filter((ch) => ch.date >= today), ...list.filter((ch) => ch.date < today)]; // 还没扣的排前面 const noDate = M.activeSubs(s).filter((x) => !x.next).length;
+  return html`<div class="card sub-cal">
+    <div class="sc-book">
+      <div class="sc-rings" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => html`<i key=${i}></i>`)}</div>
+      <div class="sc-head"><b>${m}月 <span>${y}</span></b><span class="flex1"></span>${mk !== today.slice(0, 7) && html`<button type="button" class="sc-today" onClick=${() => { setMk(today.slice(0, 7)); setPick(''); }}>今天</button>`}<${IconBtn} icon="left" title="上个月" size=${14} onClick=${() => shift(-1)} /><${IconBtn} icon="right" title="下个月" size=${14} onClick=${() => shift(1)} /></div>
+      <div class="sc-wk">${WEEKDAY.map((w) => html`<span key=${w}>${w.replace('周', '')}</span>`)}</div>
+      <div class="sc-grid">${cells.map((cl, i) => { const chs = cl.date ? byDay[cl.date] || [] : [];
+        return html`<button type="button" key=${i} disabled=${cl.out || !chs.length} class=${'sc-cell' + (cl.out ? ' out' : '') + (cl.date === today ? ' today' : '') + (chs.length ? ' has' : '') + (cl.date && cl.date === pick ? ' on' : '') + (cl.date && cl.date < today ? ' past' : '')} title=${chs.map((ch) => `${ch.sub.name} ${M.fmt(ch.sub.amount, ch.sub.cur || c.base)}`).join('\n')} onClick=${() => setPick(pick === cl.date ? '' : cl.date)}>
+          ${chs.length ? html`<span class=${'sc-stack n' + Math.min(chs.length, 3)}>${chs.slice(0, 3).map((ch) => html`<${SubTile} key=${ch.sub.id} x=${ch.sub} size=${chs.length > 1 ? 26 : 32} />`)}<i class="sc-dn">${chs.length > 3 ? '+' + (chs.length - 2) : cl.n}</i></span>` : html`<span class="sc-n">${cl.n}</span>`}
+        </button>`; })}</div>
+    </div>
+    <div class="sc-side">
+      <span class="sc-l">${m}月要付</span>
+      <b class="sc-total">${M.fmt(total, c.base)}</b>
+      <span class="sc-meta">${list.length} 次扣费${list.length - known.length > 0 ? ` · ${list.length - known.length} 个没填金额` : ''}${mk === today.slice(0, 7) && list.length ? ` · 还剩 ${M.fmt(left, c.base)} 没扣` : ''}</span>
+      <div class="sc-lh"><b>${pick ? `${+pick.slice(8)} 日` : '这个月'}</b>${pick && html`<button type="button" onClick=${() => setPick('')}>看整月</button>`}</div>
+      ${shown.length ? html`<div class="sc-list">${shown.map((ch) => html`<button type="button" key=${ch.sub.id + ch.date} class=${'sc-row' + (ch.date < today ? ' past' : '')} onClick=${() => onEdit({ kind: 'sub', item: ch.sub })}>
+          <${SubTile} x=${ch.sub} size=${30} /><span class="sc-rb"><b>${ch.sub.name}</b><small>${WEEKDAY[(new Date(ch.date + 'T12:00').getDay() + 6) % 7]} · ${+ch.date.slice(5, 7)}/${+ch.date.slice(8)}${ch.date === today ? ' · 今天' : ch.date < today ? ' · 已扣' : ''}</small></span>
+          <span class="sc-amt">${+ch.sub.amount > 0 ? M.fmt(ch.sub.amount, ch.sub.cur || c.base) : '没填'}</span>
+        </button>`)}</div>` : html`<div class="sc-empty">${M.activeSubs(s).length ? '这个月没有要扣费的。' : '还没有订阅。'}${!M.activeSubs(s).length && html` <button type="button" onClick=${onAdd}>加一个</button>`}</div>`}
+      ${noDate > 0 && html`<span class="sc-note">${noDate} 个订阅没填扣费日，不在日历上</span>`}
+    </div>
+  </div>`;
+}
 function Subs({ s, c, onEdit, onScan }) {
   const [showOff, setShowOff] = useState(false);
   const act = M.activeSubs(s).map((x) => ({ x, due: M.nextDue(x) })).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
@@ -168,6 +209,7 @@ function Subs({ s, c, onEdit, onScan }) {
     { label: '删除记录', icon: 'trash', danger: true, onClick: () => removeUndo('subs', x.id, x.name) },
   ], x.name);
   return html`<div class="mo-subs">
+    <${SubCalendar} s=${s} c=${c} onEdit=${onEdit} onAdd=${() => onEdit({ kind: 'sub', item: null })} />
     <div class="mo-stats three">
       <div class="card mo-stat"><span class="mo-sl">订阅月均</span><b class="mo-sv">${M.fmt(monthly, c.base)}</b><span class="mo-ss">一年约 ${M.fmt(monthly * 12, c.base, { int: true })}</span></div>
       <div class="card mo-stat"><span class="mo-sl">考虑取消</span><b class="mo-sv">${idle.length}</b><span class="mo-ss">${idle.length ? `都取消每月省 ${M.fmt(idle.reduce((n, { x }) => n + M.conv(M.monthlyOf(x), x.cur || c.base, c.base, c.rates), 0), c.base)}` : `超过 ${c.idleDays} 天没用会标出来`}</span></div>

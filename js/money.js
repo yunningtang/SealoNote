@@ -61,6 +61,17 @@ export const monthlyOf = (sub) => (+sub.amount || 0) * cycleOf(sub.cycle)[2];
 export function stepDate(date, cycle, n = 1) { return cycle === 'week' ? addDays(date, 7 * n) : addMonths(date, n * (cycle === 'year' ? 12 : cycle === 'quarter' ? 3 : 1)); }
 // 存着的「下次扣费日」过了就按周期往后推（不用每次手动改）
 export function nextDue(sub, today = todayStr()) { if (!sub.next) return ''; let d = sub.next, g = 0; while (d < today && g++ < 1000) d = stepDate(d, sub.cycle); return d; }
+// 某个月（YYYY-MM）里会扣费的每一次：从存着的扣费日按周期前后推。返回 [{ sub, date }]，按日期排
+export function chargesIn(s, monthKey) {
+  const a = monthKey + '-01', b = monthKey + '-' + String(daysInMonth(monthKey)).padStart(2, '0'); const out = [];
+  for (const x of activeSubs(s)) {
+    if (!x.next) continue; let d = x.next, g = 0;
+    while (d >= a && g++ < 600) d = stepDate(d, x.cycle, -1);
+    while (d < a && g++ < 1200) d = stepDate(d, x.cycle, 1);
+    while (d <= b && g++ < 1300) { out.push({ sub: x, date: d }); d = stepDate(d, x.cycle, 1); }
+  }
+  return out.sort((p, q) => p.date.localeCompare(q.date) || p.sub.name.localeCompare(q.sub.name));
+}
 export const activeSubs = (s) => (s.subs || []).filter((x) => x.status !== 'cancelled');
 export function subsMonthly(s, c = cfg(s)) { return activeSubs(s).reduce((n, x) => n + conv(monthlyOf(x), x.cur || c.base, c.base, c.rates), 0); }
 // 长期没用：自己标了「考虑取消」，或者最后一次使用已经超过 idleDays 天
