@@ -43,6 +43,7 @@ export default function Money({ route }) {
     ${edit && edit.kind === 'sub' && html`<${SubModal} c=${c} item=${edit.item} onClose=${() => setEdit(null)} />`}
     ${edit && edit.kind === 'asset' && html`<${AssetModal} c=${c} item=${edit.item} onClose=${() => setEdit(null)} />`}
     ${edit && edit.kind === 'cheque' && html`<${ChequeModal} c=${c} item=${edit.item} onClose=${() => setEdit(null)} />`}
+    <div class="mo-fab"><button type="button" class="mo-fab-ai" title="AI 录入" onClick=${() => setAi({ tab: 'text', drafts: [] })}><${Icon} name="sparkle" size=${16} /></button><button type="button" class="mo-fab-go" onClick=${() => setEdit({ kind: tab === 'subs' ? 'sub' : tab === 'assets' ? 'asset' : tab === 'cheque' ? 'cheque' : 'txn', item: null })}><${Icon} name="edit" size=${16} />${tab === 'subs' ? '加订阅' : tab === 'assets' ? '加资产' : tab === 'cheque' ? '开支票' : '记一笔'}</button></div>
     ${ai && html`<${AiPanel} s=${s} c=${c} init=${ai} onClose=${() => setAi(null)} />`}
     ${setOpen && html`<${MoneySettings} c=${c} onClose=${() => setSetOpen(false)} />`}
   </div>`;
@@ -109,10 +110,23 @@ function TxnRow({ t, c, onEdit, compact }) {
     <span class="mo-amt">${t.kind === 'in' ? '+' : '−'}${M.fmt(t.amount, t.cur || c.base).replace('−', '')}${(t.cur || c.base) !== c.base && html`<small class="muted">≈${M.fmt(M.inBase(t, c), c.base)}</small>`}</span>
   </div>`;
 }
+// 记账月历：每天的格子下面是当天花了多少（收入是绿色的 +），点一天只看那天
+function TxnCal({ s, c, k, pick, onPick }) {
+  const today = todayStr(); const [y, m] = k.split('-').map(Number); const days = M.daysInMonth(k);
+  const sum = useMemo(() => { const o = {}; for (const t of s.txns || []) { if (t.date.slice(0, 7) !== k) continue; const d = o[t.date] = o[t.date] || { out: 0, inc: 0 }; if (t.kind === 'in') d.inc += M.inBase(t, c); else d.out += M.inBase(t, c); } return o; }, [s.txns, k]);
+  const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7; const cells = []; for (let i = 0; i < lead; i++) cells.push(null); for (let d = 1; d <= days; d++) cells.push(`${k}-${pad(d)}`); while (cells.length % 7) cells.push(null);
+  const num = (v) => (v >= 10000 ? (v / 1000).toFixed(v >= 100000 ? 0 : 1) + 'k' : v >= 100 ? Math.round(v).toLocaleString('en-US') : (Math.round(v * 100) / 100).toString());
+  return html`<div class="txc">
+    <div class="txc-wk">${WEEKDAY.map((w) => html`<span key=${w}>${w.replace('周', '')}</span>`)}</div>
+    <div class="txc-grid">${cells.map((d, i) => { if (!d) return html`<span key=${i} class="txc-c none"></span>`; const v = sum[d];
+      return html`<button type="button" key=${d} class=${'txc-c' + (d === today ? ' today' : '') + (d === pick ? ' on' : '') + (v ? ' has' : '') + (d > today ? ' future' : '')} onClick=${() => onPick(pick === d ? '' : d)}><b>${+d.slice(8)}</b>${v && v.out > 0 && html`<small>-${num(v.out)}</small>`}${v && v.inc > 0 && html`<small class="in">+${num(v.inc)}</small>`}</button>`; })}</div>
+  </div>`;
+}
 function Txns({ s, c, onEdit }) {
+  const [pick, setPick] = useState('');
   const [k, setK] = useState(todayStr().slice(0, 7)); const [proj, setProj] = useState(''); const [kind, setKind] = useState('all');
   const all = s.txns || [];
-  const list = useMemo(() => all.filter((t) => (proj ? t.project === proj : t.date.slice(0, 7) === k) && (kind === 'all' || t.kind === kind)).sort((a, b) => (b.date + (b.created || '')).localeCompare(a.date + (a.created || ''))), [all, k, proj, kind]);
+  const list = useMemo(() => all.filter((t) => (proj ? t.project === proj : pick ? t.date === pick : t.date.slice(0, 7) === k) && (kind === 'all' || t.kind === kind)).sort((a, b) => (b.date + (b.created || '')).localeCompare(a.date + (a.created || ''))), [all, k, proj, kind, pick]);
   const out = list.filter((t) => t.kind !== 'in').reduce((n, t) => n + M.inBase(t, c), 0), inc = list.filter((t) => t.kind === 'in').reduce((n, t) => n + M.inBase(t, c), 0);
   const byCat = {}; list.filter((t) => t.kind !== 'in').forEach((t) => { byCat[t.cat || '未分类'] = (byCat[t.cat || '未分类'] || 0) + M.inBase(t, c); });
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]); const max = cats.length ? cats[0][1] : 1;
@@ -120,12 +134,14 @@ function Txns({ s, c, onEdit }) {
   const projects = M.projectsOf(s).map((p) => { const l = all.filter((t) => t.project === p && t.kind !== 'in'); return { p, n: l.length, total: l.reduce((n, t) => n + M.inBase(t, c), 0), from: l.map((t) => t.date).sort()[0] || '', to: l.map((t) => t.date).sort().pop() || '' }; });
   return html`<div class="mo-txns">
     <div class="mo-bar">
-      ${proj ? html`<button class="btn ghost sm" onClick=${() => setProj('')}><${Icon} name="left" size=${13} />按月看</button><b class="mo-period">项目：${proj}</b>` : html`<button class="ibtn" onClick=${() => setK(shiftYm(k, -1))}><${Icon} name="left" size=${14} /></button><b class="mo-period">${ymLabel(k)}</b><button class="ibtn" disabled=${k >= todayStr().slice(0, 7)} onClick=${() => setK(shiftYm(k, 1))}><${Icon} name="right" size=${14} /></button>`}
+      ${proj ? html`<button class="btn ghost sm" onClick=${() => setProj('')}><${Icon} name="left" size=${13} />按月看</button><b class="mo-period">项目：${proj}</b>` : html`<button class="ibtn" onClick=${() => { setK(shiftYm(k, -1)); setPick(''); }}><${Icon} name="left" size=${14} /></button><b class="mo-period">${ymLabel(k)}</b><button class="ibtn" disabled=${k >= todayStr().slice(0, 7)} onClick=${() => { setK(shiftYm(k, 1)); setPick(''); }}><${Icon} name="right" size=${14} /></button>`}
       <span class="flex1"></span>
       <${Seg} options=${[{ v: 'all', label: '全部' }, { v: 'out', label: '支出' }, { v: 'in', label: '收入' }]} value=${kind} onChange=${setKind} />
     </div>
     <div class="mo-two wide-left">
       <${Card}>
+        ${!proj && html`<${TxnCal} s=${s} c=${c} k=${k} pick=${pick} onPick=${setPick} />`}
+        ${pick && html`<div class="txc-day"><b>${+pick.slice(5, 7)}月${+pick.slice(8)}日 ${WEEKDAY[(new Date(pick + 'T12:00').getDay() + 6) % 7]}</b><button type="button" onClick=${() => setPick('')}>看整月</button></div>`}
         <div class="mo-sum"><span>支出 <b>${M.fmt(out, c.base)}</b></span><span>收入 <b class="pos">${M.fmt(inc, c.base)}</b></span><span class="muted small">${list.length} 笔</span></div>
         ${days.length ? days.map(([d, l]) => html`<div key=${d}><div class="group-h">${d.slice(5).replace('-', '/')} ${relDay(d)}<i></i><span>${M.fmt(l.filter((t) => t.kind !== 'in').reduce((n, t) => n + M.inBase(t, c), 0), c.base)}</span></div><div class="mo-list">${l.map((t) => html`<${TxnRow} key=${t.id} t=${t} c=${c} onEdit=${onEdit} />`)}</div></div>`) : html`<${Empty} icon="receipt" text=${proj ? '这个项目还没有记录。' : '这个月还没有记录。'} />`}
       <//>

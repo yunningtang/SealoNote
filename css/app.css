@@ -6263,3 +6263,56 @@ html[data-tone="moss"][data-skin="glass"] .side-now .tq-ticks i.u{background:rgb
 .side:not(.mini) .side-top{height:30px;margin-bottom:4px}
 html[data-tone="moss"][data-skin="glass"] .sf-s,html[data-tone="moss"][data-skin="glass"] .sf-n{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.13);color:inherit;box-shadow:none}
 html[data-tone="moss"][data-skin="glass"] .sf-s kbd{background:none;border-color:rgba(255,255,255,.18);color:inherit;opacity:.7}
+/* 记账月历 */
+.txc{margin:-2px -4px 12px}
+.txc-wk,.txc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.txc-wk span{text-align:center;font-size:.6875rem;color:var(--text-3);padding:2px 0 6px}
+.txc-c{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:58px;padding:4px 0 5px;border-radius:12px;cursor:pointer;min-width:0}
+.txc-c.none{cursor:default}
+.txc-c b{display:grid;place-items:center;width:32px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--hover) 70%,transparent);font-size:.875rem;font-weight:500;font-variant-numeric:tabular-nums}
+.txc-c small{font-size:.625rem;line-height:1.25;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}.txc-c small.in{color:var(--green)}
+.txc-c.future b{background:none;color:var(--text-4)}
+.txc-c.today b{box-shadow:inset 0 0 0 1.5px var(--text)}
+.txc-c.on b{background:var(--ink,var(--text));color:var(--l2,#fff);box-shadow:none}
+@media(hover:hover){.txc-c:not(.none):hover b{background:var(--hover-2,var(--hover))}.txc-c.on:hover b{background:var(--ink,var(--text))}}
+.txc-day{display:flex;align-items:center;gap:10px;padding:10px 2px 8px;border-top:1px solid var(--line)}.txc-day b{font-size:.9375rem}
+.txc-day button{border:0;background:none;font:inherit;font-size:.75rem;color:var(--text-3);text-decoration:underline;cursor:pointer;padding:0}
+.mo-fab{display:none}
+/* ---------- 手机端专门优化 ---------- */
+@media (max-width:720px){
+  /* 卡片更圆、更松；点得到的东西至少 40px 高 */
+  .card{border-radius:20px}
+  .page-body,.page{--pad-x:14px}
+  .btn{min-height:38px}.btn.sm{min-height:32px}.ibtn{min-width:36px;min-height:36px}
+  /* 钱包：顶部的按钮收掉，换成右下角悬浮的「记一笔」（拇指够得着），上面一个小的 AI 录入 */
+  .money .page-h .acts .btn{display:none}
+  .money .page-h{flex-wrap:nowrap;align-items:center}.money .page-h .mo-tabs{flex:1;min-width:0;scrollbar-width:none}.money .page-h .mo-tabs::-webkit-scrollbar{display:none}
+  .mo-fab{display:flex;flex-direction:column;align-items:flex-end;gap:10px;position:fixed;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:45}
+  .mo-fab-go{display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 20px;border:0;border-radius:18px;font:inherit;font-size:.9375rem;font-weight:600;color:var(--on-ac,#fff);background:var(--blue);box-shadow:0 10px 24px -8px rgba(var(--ac),.55),0 2px 6px rgba(20,24,40,.12);cursor:pointer}
+  .mo-fab-ai{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:14px;background:var(--l2,var(--card));color:var(--text-2);box-shadow:0 6px 16px -8px rgba(20,24,40,.3);cursor:pointer}
+  .mo-fab button:active{transform:scale(.96)}
+  .money{padding-bottom:84px}
+  /* 数字卡片：两列，淡淡的底色区分（花的、订阅、资产、支票） */
+  .mo-stats,.mo-stats.three{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .mo-stats .mo-stat{border-radius:18px;padding:14px;box-shadow:none;border:0}
+  .mo-stats .mo-stat:nth-child(4n+1){background:color-mix(in srgb,var(--blue) 9%,var(--l2,var(--card)))}
+  .mo-stats .mo-stat:nth-child(4n+2){background:color-mix(in srgb,#c9588a 8%,var(--l2,var(--card)))}
+  .mo-stats .mo-stat:nth-child(4n+3){background:color-mix(in srgb,#4a9a6a 9%,var(--l2,var(--card)))}
+  .mo-stats .mo-stat:nth-child(4n+4){background:color-mix(in srgb,#c99a4a 10%,var(--l2,var(--card)))}
+  .mo-stats.three .mo-stat:nth-child(3){grid-column:1/-1}
+  .mo-sv{font-size:1.375rem}
+  .mo-bar{flex-wrap:wrap;gap:8px}
+  .txc-c{min-height:60px}.txc-c b{width:36px;height:34px;font-size:.9375rem}
+  /* 订阅日历：上下排，格子大一点 */
+  .sub-cal{padding:18px 14px}.sc-book{padding:20px 10px 12px}.sc-total{font-size:2.125rem}.sc-list{max-height:none}
+  /* 总览顶上：自定义按钮只留图标，问候语不被挤成三行 */
+  .dash-top .btn.ghost.sm,.hi .btn.ghost.sm{font-size:0;gap:0;padding:0;width:36px;justify-content:center}
+  /* 今天页月视图的日程：左栏窄一点 */
+  .tq-l{width:54px}.tq-l b{font-size:1.125rem}.td-cal .tq{padding:12px 12px 0}
+}
+@media (max-width:720px){
+  .money .page-h .mo-tabs{flex-wrap:nowrap;overflow-x:auto}
+  .money .page-h .mo-tabs button{flex:none;white-space:nowrap}
+  .money .page-h .acts{flex:none}
+}
+@media (max-width:720px){.dash-custom:not(.on) span{display:none}.dash-custom:not(.on){width:36px;padding:0;justify-content:center;flex:none}}

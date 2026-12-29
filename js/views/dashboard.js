@@ -208,7 +208,7 @@ export default function Dashboard() {
     profile: { title: '个人', span: 2, el: html`<${Card} class="profile flat">
         <${AvatarPicker} size=${60} class="big" />
         <div class="flex1"><div class="p-name">${greeting(now)}，${s.profile.name}</div><div class="p-sub">${mdLabel(now, true)}${daySum ? ' · ' + daySum : s.profile.motto ? ' · ' + s.profile.motto : ''}</div></div>
-        <button class=${'btn ghost sm ' + (custom ? 'on' : '')} onClick=${() => setCustom(!custom)}><${Icon} name="grid" size=${14} /> ${custom ? '完成' : '自定义'}</button>
+        <button class=${'btn ghost sm dash-custom ' + (custom ? 'on' : '')} title="自定义主页" onClick=${() => setCustom(!custom)}><${Icon} name="grid" size=${14} /><span> ${custom ? '完成' : '自定义'}</span></button>
       <//>` },
     now: { title: '此刻', span: 1, el: html`<${NowWidget} />` },
     photo: { title: '图片', span: 1, el: html`<${PhotoWidget} />` },
