@@ -3,7 +3,7 @@
 import { html, useState, useMemo, useEffect, useRef } from '../../vendor/preact.js';
 import { useStore, upsert, remove, get } from '../store.js';
 import { Icon, IconBtn, Btn, Seg, Collapse, Empty } from '../ui.js';
-import { uid, todayStr, addDays, parseDate, WEEKDAY, sortBy, lsGet, lsSet, timeToMin, pad, PRIORITY, allKinds, kindColor } from '../util.js';
+import { uid, todayStr, addDays, parseDate, WEEKDAY, sortBy, lsGet, lsSet, timeToMin, pad, PRIORITY, allKinds, kindColor, kindOf } from '../util.js';
 import { onDay, isDropped } from '../remind.js';
 import { TodoItem, TodoModal, QuickAdd, moveOverdueToday, todoMenu } from './todos.js';
 import { Timeline, BlockModal, blockMenuItems } from './planner.js';
@@ -60,18 +60,24 @@ function MonthGrid({ s, from, day, today, onPick, onOpenDay, onBlock, onTodo, on
     { label: '打开这天的时间线', icon: 'clock', onClick: () => onOpenDay(d) },
   ], lbl(d)); };
   const evMenu = (e, x) => { e.stopPropagation(); if (x.k === 'b') ctxMenu(e, blockMenuItems(x.b, { onEdit: onBlock }), `${x.b.start}–${x.b.end || ''} ${x.b.title || ''}`); else ctxMenu(e, todoMenu(x.t, onTodo), x.t.title); };
-  return html`<div class="tdm-month mv-card">
-    <div class="mv-head">${WEEKDAY.map((w, i) => html`<span key=${w} class=${i >= 5 ? 'wkend' : ''}>${w}</span>`)}</div>
-    <div class="mv-grid" style=${`--weeks:${weeks}`}>${cells.map((d, i) => { const list = items[d] || []; const out = d.slice(0, 7) !== first.slice(0, 7); const more = list.length - MAX; const tot = list.reduce((n, x) => n + (x.k === 'b' && x.b.end ? mins(x.b) : 0), 0);
-      return html`<div key=${d} class=${'mv-cell' + (out ? ' out' : '') + (d === today ? ' today' : '') + (d === day ? ' sel' : '') + (i % 7 >= 5 ? ' wkend' : '') + (d < today ? ' past' : '')} onClick=${() => onPick(d)} onDblClick=${() => onOpenDay(d)} onContextMenu=${(e) => cellMenu(e, d)} ...${dropProps(['todo'], (x) => { const t = get().todos.find((y) => y.id === x.id); if (t) upsert('todos', { id: t.id, due: d, ...(t.dueEnd ? { dueEnd: '' } : {}) }); onPick(d); })}>
-        <div class="mv-top"><span class="mv-num">${Number(d.slice(8)) === 1 ? `${Number(d.slice(5, 7))}月1日` : Number(d.slice(8))}</span>${tot > 0 && html`<span class="mv-total">${(tot / 60).toFixed(tot % 60 ? 1 : 0)}h</span>`}</div>
-        <div class="mv-items">
-          ${list.slice(0, more > 0 ? MAX - 1 : MAX).map((x) => x.k === 'b'
-            ? html`<button type="button" key=${x.b.id} class="mv-ev" style=${`--c:${kindColor(x.b.kind || 'focus')}`} title=${`${x.b.title} ${x.b.start}–${x.b.end || ''}`} onClick=${(e) => { e.stopPropagation(); onBlock(x.b); }} onContextMenu=${(e) => evMenu(e, x)}><span class="mv-t">${x.b.start}</span>${x.b.title || '（未命名）'}</button>`
-            : html`<button type="button" key=${x.t.id} class="mv-ev todo" title=${'待办：' + x.t.title} onClick=${(e) => { e.stopPropagation(); onTodo(x.t); }} onContextMenu=${(e) => evMenu(e, x)}><i class="mv-ck"></i>${x.t.time && html`<span class="mv-t">${x.t.time}</span>`}<span class="mv-tt">${x.t.title}</span></button>`)}
-          ${more > 0 && html`<button type="button" class="mv-more" onClick=${(e) => { e.stopPropagation(); onOpenDay(d); }}>还有 ${more + 1} 项</button>`}
-        </div>
-      </div>`; })}</div>
+  // 格子里只放日期和小圆点（时间块是实心的类型色，待办是空心圈）；选中哪天，下面列哪天的安排
+  const sel = items[day] ? day : (items[today] ? today : first); const list = items[sel] || [];
+  const dur = (b) => { const m = mins(b); return m >= 60 ? `${(m / 60).toFixed(m % 60 ? 1 : 0)} 小时` : `${m} 分钟`; };
+  const selTot = list.reduce((n, x) => n + (x.k === 'b' && x.b.end ? mins(x.b) : 0), 0);
+  return html`<div class="tq">
+    <div class="tq-wk">${WEEKDAY.map((w, i) => html`<span key=${w} class=${i >= 5 ? 'wkend' : ''}>${w.replace('周', '')}</span>`)}</div>
+    <div class="tq-grid">${cells.map((d, i) => { const l = items[d] || []; const out = d.slice(0, 7) !== first.slice(0, 7);
+      return html`<button type="button" key=${d} class=${'mv-cell tq-cell' + (out ? ' out' : '') + (d === today ? ' today' : '') + (d === sel ? ' sel' : '') + (i % 7 >= 5 ? ' wkend' : '') + (d < today ? ' past' : '')} title=${l.length ? `${lbl(d)} · ${l.length} 项` : lbl(d)} onClick=${() => onPick(d)} onDblClick=${() => onOpenDay(d)} onContextMenu=${(e) => cellMenu(e, d)} ...${dropProps(['todo'], (x) => { const t = get().todos.find((y) => y.id === x.id); if (t) upsert('todos', { id: t.id, due: d, ...(t.dueEnd ? { dueEnd: '' } : {}) }); onPick(d); })}>
+        <span class="tq-n">${Number(d.slice(8))}</span>
+        <span class="tq-dots">${l.slice(0, l.length > 4 ? 3 : 4).map((x) => x.k === 'b' ? html`<i key=${x.b.id} style=${`--c:${kindColor(x.b.kind || 'focus')}`}></i>` : html`<i key=${x.t.id} class="o"></i>`)}${l.length > 4 && html`<em>+${l.length - 3}</em>`}</span>
+      </button>`; })}</div>
+    <div class="tq-day">
+      <div class="tq-dh"><span>${wd(sel)} · ${Number(sel.slice(5, 7))}月${Number(sel.slice(8))}日${sel === today ? ' · 今天' : ''}</span>${selTot > 0 && html`<small>已排 ${(selTot / 60).toFixed(selTot % 60 ? 1 : 0)} 小时</small>`}<span class="flex1"></span><button type="button" title="加一个时间块" onClick=${() => onNewBlock(sel)}><${Icon} name="plus" size=${14} /></button><button type="button" title="更多" onClick=${(e) => cellMenu(e, sel)}><${Icon} name="dots" size=${14} /></button></div>
+      ${list.length ? html`<div class="tq-list">${list.map((x) => x.k === 'b'
+        ? html`<button type="button" key=${x.b.id} class="tq-row" style=${`--c:${kindColor(x.b.kind || 'focus')}`} onClick=${() => onBlock(x.b)} onContextMenu=${(e) => evMenu(e, x)}><span class="tq-t">${x.b.start || ''}</span><i class="tq-bar"></i><span class="tq-b"><b>${x.b.title || '（未命名）'}</b><small>${x.b.end ? `${dur(x.b)} · ` : ''}${kindOf(x.b.kind || 'focus').name}${x.b.rid ? ' · 重复' : ''}</small></span></button>`
+        : html`<button type="button" key=${x.t.id} class="tq-row todo" onClick=${() => onTodo(x.t)} onContextMenu=${(e) => evMenu(e, x)}><span class="tq-t">${x.t.time || '—'}</span><i class="tq-bar"></i><span class="tq-b"><b>${x.t.title}</b><small>待办${x.t.time ? '' : ' · 还没排时间'}</small></span></button>`)}</div>`
+        : html`<div class="tq-empty">这天还没有安排。<button type="button" onClick=${() => onNewBlock(sel)}>加一个时间块</button></div>`}
+    </div>
   </div>`;
 }
 
