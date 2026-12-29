@@ -170,7 +170,8 @@ function SubCalendar({ s, c, onEdit, onAdd }) {
   const cells = []; for (let i = 0; i < lead; i++) cells.push({ out: true, n: prevDays - lead + 1 + i });
   for (let d = 1; d <= days; d++) cells.push({ n: d, date: `${mk}-${pad(d)}` });
   while (cells.length % 7) cells.push({ out: true, n: cells.length - lead - days + 1 });
-  const shown = pick ? list.filter((ch) => ch.date === pick) : [...list.filter((ch) => ch.date >= today), ...list.filter((ch) => ch.date < today)]; // 还没扣的排前面 const noDate = M.activeSubs(s).filter((x) => !x.next).length;
+  const shown = pick ? list.filter((ch) => ch.date === pick) : [...list.filter((ch) => ch.date >= today), ...list.filter((ch) => ch.date < today)]; // 还没扣的排前面
+  const noDate = M.activeSubs(s).filter((x) => !x.next).length;
   return html`<div class="card sub-cal">
     <div class="sc-book">
       <div class="sc-rings" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => html`<i key=${i}></i>`)}</div>
