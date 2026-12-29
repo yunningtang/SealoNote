@@ -29,6 +29,7 @@ import { dragProps, dropProps } from './dnd.js';
 import { go, toast } from './nav.js';
 import { initLiquid } from './liquid.js';
 import { ctxMenu } from './ctx.js';
+import { initTouch } from './touch.js';
 import { askPrompt } from './confirm.js';
 import { Splitter, applySizes } from './resize.js';
 import { detectLogin, autoSync, loginState, loggedIn, smartSync, guarded, status as syncStatus } from './sync.js';
@@ -91,17 +92,28 @@ function parseHash() {
 const MORE_TILES = [['plan', '计划', 'calendar', '#E5EDFF', '#2B63E8'], ['focus', '专注', 'clock', '#FFEEDD', '#B95F0A'], ['reading', '阅读', 'book', '#E2F5E9', '#1E7A45'], ['links', '收藏', 'bookmark', '#FCE7F0', '#B4306A'],
   ['notes/canvas', '画布', 'frame', '#EEE8FD', '#6A3FD1'], ['vision', '愿景', 'sparkle', '#FFF4D6', '#946200'], ['explore', '探索', 'compass', '#DFF3F4', '#12707A'],
   ['stickies', '便签', 'tack', '#FFF4D6', '#8A6A00'], ['countdown', '倒计时', 'target', '#E8F0FB', '#2B5DAA'], ['money', '钱包', 'wallet', '#E6F4EA', '#2E7D4F'], ['settings', '设置', 'settings', '#ECECF0', '#4A4A52']];
+// 手机底栏：默认这四个，可以在「更多」里换
+const TAB_BASE = [['home', '总览', 'home', '#E5EDFF', '#2B63E8'], ['todos', '待办', 'checksq', '#FFE9E4', '#C2452D'], ['today', '今天', 'sun', '#FFF4D6', '#946200'], ['notes', '笔记', 'note', '#E2F5E9', '#1E7A45']];
+const TAB_ALL = () => [...TAB_BASE, ...MORE_TILES.filter(([h]) => h !== 'settings')];
+const TAB_DEF = ['home', 'todos', 'today', 'notes'];
+export const tabKeys = (s) => { const all = TAB_ALL().map((t) => t[0]); const v = (s.settings.mtabs || []).filter((k) => all.includes(k)); return v.length >= 2 ? v.slice(0, 4) : TAB_DEF; };
+const tabOn = (k, r) => (k === 'notes/canvas' ? r.path === 'notes' && (r.sub || '').startsWith('canvas') : k === 'notes' ? r.path === 'notes' && !(r.sub || '').startsWith('canvas') : r.path === k);
 function MoreSheet({ s, onClose, openNav }) {
+  const [edit, setEdit] = useState(false);
+  const tabs = tabKeys(s);
+  const pickTab = (k) => { const on = tabs.includes(k); if (on && tabs.length <= 2) { toast('底栏至少留两个'); return; } if (!on && tabs.length >= 4) { toast('底栏最多放四个，先点掉一个'); return; } update((d) => { d.settings.mtabs = on ? tabs.filter((x) => x !== k) : [...tabs, k]; }); };
   useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   const badge = { reading: s.books.filter((b) => b.status === 'reading').length, money: dueSoon(s).length };
   const theme = s.settings.theme || 'auto';
   return html`<div class="more-sheet-wrap" onClick=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <section class="more-sheet" aria-label="更多" role="dialog">
       <i class="ms-grab" aria-hidden="true"></i>
-      <div class="ms-h"><h2>更多</h2><button type="button" class="ms-x" aria-label="关闭" onClick=${onClose}><${Icon} name="x" size=${16} /></button></div>
-      <div class="ms-grid">${MORE_TILES.map(([h, n, ic, bg, fg]) => html`<a key=${h} href=${'#/' + h} onClick=${onClose}><span class="ms-ic" style=${`background:${bg};color:${fg}`}><${Icon} name=${ic} size=${26} /></span><span>${n}</span>${badge[h] > 0 && html`<b class="ms-badge">${badge[h]}</b>`}</a>`)}</div>
+      <div class="ms-h"><h2>${edit ? '选底栏放什么' : '更多'}</h2>${edit && html`<button type="button" class="ms-done" onClick=${() => setEdit(false)}>完成</button>`}<button type="button" class="ms-x" aria-label="关闭" onClick=${onClose}><${Icon} name="x" size=${16} /></button></div>
+      ${edit && html`<p class="ms-tip">点一下选上或去掉，最多四个，按你点的顺序排。</p><div class="ms-grid ms-edit">${TAB_ALL().map(([h, n, ic, bg, fg]) => html`<button type="button" key=${h} class=${tabs.includes(h) ? 'on' : ''} onClick=${() => pickTab(h)}><span class="ms-ic" style=${`background:${bg};color:${fg}`}><${Icon} name=${ic} size=${26} /></span><span>${n}</span>${tabs.includes(h) && html`<b class="ms-badge ms-ord">${tabs.indexOf(h) + 1}</b>`}</button>`)}</div>`}
+      <div class="ms-grid" hidden=${edit}>${[...TAB_BASE, ...MORE_TILES].filter(([h]) => !tabs.includes(h)).map(([h, n, ic, bg, fg]) => html`<a key=${h} href=${'#/' + h} onClick=${onClose}><span class="ms-ic" style=${`background:${bg};color:${fg}`}><${Icon} name=${ic} size=${26} /></span><span>${n}</span>${badge[h] > 0 && html`<b class="ms-badge">${badge[h]}</b>`}</a>`)}</div>
       <div class="ms-list">
         <div class="ms-row"><${Icon} name="moon" size=${20} /><span class="flex1">外观</span><div class="ms-seg" role="radiogroup" aria-label="外观">${[['light', '浅色'], ['dark', '深色'], ['auto', '自动']].map(([v, l]) => html`<button type="button" role="radio" aria-checked=${theme === v} class=${theme === v ? 'on' : ''} onClick=${() => update((d) => { d.settings.theme = v; })}>${l}</button>`)}</div></div>
+        <button type="button" class="ms-row" onClick=${() => setEdit(!edit)}><${Icon} name="grid" size=${20} /><span class="flex1">自定义底栏</span><${Icon} name="right" size=${14} /></button>
         <button type="button" class="ms-row" onClick=${openNav}><${Icon} name="sidebar" size=${20} /><span class="flex1">完整导航</span><${Icon} name="right" size=${14} /></button>
         <a class="ms-row ms-me" href="#/settings" onClick=${onClose}><span class="ms-av">${s.profile.avatar ? html`<img src=${s.profile.avatar} alt="" />` : (s.profile.name || 'R')[0]}</span><span class="flex1"><b>${s.profile.name}</b><small>${s.settings.lastSync ? '已同步' : '本地存储'} · 头像与帐号</small></span><${Icon} name="right" size=${14} /></a>
       </div>
@@ -292,7 +304,7 @@ function App() {
     ${more && html`<${MoreSheet} s=${s} onClose=${() => setMore(false)} openNav=${() => { setMore(false); setMenu(true); }} />`}
     <nav class="tabbar" aria-label="主导航">
       <div class="tb-pill">
-        ${[['home', '总览', 'home', (r) => r.path === 'home'], ['todos', '待办', 'checksq', (r) => r.path === 'todos'], ['today', '今天', 'sun', (r) => r.path === 'today'], ['notes', '笔记', 'note', (r) => r.path === 'notes']].map(([h, n, ic, m]) => html`<a key=${h} href=${'#/' + h} class=${m(route) ? 'active' : ''} aria-current=${m(route) ? 'page' : undefined}><${Icon} name=${ic} size=${22} /><span>${n}</span>${h === 'todos' && s.todos.filter((t) => !t.done).length > 0 && html`<i class="tb-badge">${Math.min(99, s.todos.filter((t) => !t.done).length)}</i>`}</a>`)}
+        ${tabKeys(s).map((k) => TAB_ALL().find((t) => t[0] === k)).map(([h, n, ic]) => { const on = !more && tabOn(h, route); return html`<a key=${h} href=${'#/' + h} class=${on ? 'active' : ''} aria-current=${on ? 'page' : undefined} onClick=${() => setMore(false)}><${Icon} name=${ic} size=${22} /><span>${n}</span>${h === 'todos' && s.todos.filter((t) => !t.done).length > 0 && html`<i class="tb-badge">${Math.min(99, s.todos.filter((t) => !t.done).length)}</i>`}</a>`; })}
         <button type="button" class=${more ? 'active' : ''} aria-expanded=${more} onClick=${() => setMore(!more)}><${Icon} name="grid" size=${22} /><span>更多</span></button>
       </div>
       <button type="button" class="tb-seal" onClick=${capture} aria-label=${s.settings.seal === false ? '记一下' : '汤圆助手'} title=${s.settings.seal === false ? '记一下' : '汤圆：说一句话，帮你拆成待办 / 时间块 / 笔记'}>${s.settings.seal === false ? html`<${Icon} name="plus" size=${24} />` : html`<img src="assets/seal-face.png" alt="" />`}</button>
@@ -301,6 +313,7 @@ function App() {
 }
 
 seedIfEmpty();
+initTouch();
 // 本地数据载入失败 / 存不下：必须让人看见，不能悄悄丢
 import('./store.js').then(({ loadError }) => { if (loadError) toast('本地数据没能读出来，已原样另存，本次不会写回。先导出或联系开发者排查：' + loadError.slice(0, 60), { sticky: true }); });
 window.addEventListener('ytos:persist-error', (e) => toast(e.detail === 'quota' ? '浏览器本地存储已满，新的改动存不下！删掉几张粘贴的大图片，或先导出备份。' : '本地保存失败：' + e.detail, { sticky: true }));

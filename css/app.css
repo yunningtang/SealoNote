@@ -6316,3 +6316,51 @@ html[data-tone="moss"][data-skin="glass"] .sf-s kbd{background:none;border-color
   .money .page-h .acts{flex:none}
 }
 @media (max-width:720px){.dash-custom:not(.on) span{display:none}.dash-custom:not(.on){width:36px;padding:0;justify-content:center;flex:none}}
+/* ---------- 手机端交互：底部菜单、下拉关闭、滑动、悬浮主按钮 ---------- */
+.m-fab{display:none}
+.tdm-now{display:none}
+.ms-done{margin-left:auto;margin-right:8px;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--blue);cursor:pointer}
+.ms-tip{margin:-4px 4px 12px;font-size:13px;color:var(--text-3)}
+.ms-edit button{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--text-2);cursor:pointer;opacity:.5}
+.ms-edit button.on{opacity:1}.ms-edit button.on .ms-ic{box-shadow:0 0 0 2px var(--l2,#fff),0 0 0 4px var(--blue)}
+.ms-ord{background:var(--blue)!important}
+@media (pointer:coarse){
+  body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  input,textarea,[contenteditable],[contenteditable] *,.md,.sm-b,.selectable{-webkit-user-select:text;user-select:text}
+}
+@media (max-width:720px){
+  .m-hide{display:none!important}
+  .m-fab{display:inline-flex;align-items:center;gap:8px;position:fixed;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:45;height:52px;padding:0 20px;border:0;border-radius:18px;font:inherit;font-size:.9375rem;font-weight:600;color:var(--on-ac,#fff);background:var(--blue);box-shadow:0 10px 24px -8px rgba(var(--ac),.55),0 2px 6px rgba(20,24,40,.12);cursor:pointer}
+  .m-fab:active{transform:scale(.96)}
+  body.modal-open .m-fab,body.modal-open .mo-fab{display:none}
+  /* 提示条抬到悬浮按钮上面，不再叠在一起 */
+  .toast{bottom:calc(156px + env(safe-area-inset-bottom))}
+  /* 右键菜单 → 从底下滑上来的一张单子 */
+  .ctx.popmenu{left:8px!important;right:8px;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;max-height:72vh;border-radius:22px;padding:8px 6px 10px;box-shadow:0 0 0 100vmax rgba(10,12,20,.32),0 -8px 40px rgba(10,12,20,.2);animation:sheet .22s var(--ease);transform-origin:50% 100%!important}
+  .ctx.popmenu::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line-2);margin:2px auto 8px}
+  .ctx .pm{min-height:48px;padding:8px 14px;font-size:1rem;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;border-radius:12px}
+  .ctx .pm .ic{width:18px;height:18px}.ctx .pm small{max-width:140px;font-size:.8125rem}
+  .ctx .pm-sec{padding:4px 14px 6px;font-size:.8125rem}
+  .ctx-grid{grid-template-columns:repeat(auto-fill,36px);gap:10px;padding:8px 14px 12px}.ctx-sw{width:36px;height:36px;border-radius:10px}
+  .ctx-grid.ctx-row{grid-template-columns:repeat(auto-fill,32px);gap:10px;padding:6px 14px 10px}.ctx-row .ctx-sw{width:32px;height:32px}
+  /* 弹窗：顶上一条小把手，按住标题往下拉关掉 */
+  .modal{position:relative}
+  .modal::before{content:"";position:absolute;left:50%;top:6px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line-2);z-index:1;pointer-events:none}
+  .modal-h{padding-top:20px;touch-action:none}
+  .modal-f{padding-bottom:calc(14px + env(safe-area-inset-bottom))}.modal-f .btn{min-height:44px;flex:1;justify-content:center}
+  /* 待办：左滑完成，右滑明天 */
+  .todo{touch-action:pan-y}
+  .todo[data-sw="l"]::after,.todo[data-sw="r"]::after{position:absolute;top:0;bottom:0;width:160px;display:flex;align-items:center;padding:0 16px;font-size:.875rem;font-weight:600;color:#fff;border-radius:12px;opacity:.55;transition:opacity .12s}
+  .todo[data-sw="l"]::after{content:attr(data-swl);left:calc(100% + 6px);background:#3a9d68;justify-content:flex-start}
+  .todo[data-sw="r"]::after{content:attr(data-swr);right:calc(100% + 6px);background:#c98a2b;justify-content:flex-end}
+  .todo.sw-go::after{opacity:1}
+  .card:has(> .todo),.td-scroll,.todo-list,.group-list{overflow-x:clip}
+  /* 标签：一行，横着滑 */
+  .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px}.filters::-webkit-scrollbar{display:none}.filters>*{flex:none}
+  /* 今天页：大标题那行带上「回到今天」，不再单占一行 */
+  .tdm-title{align-items:center;gap:10px;margin-top:6px}.tdm-title h2{flex:none}.tdm-title span{margin-left:auto}
+  .tdm-now{display:inline-flex;align-items:center;height:30px;padding:0 12px;border:0;border-radius:15px;background:var(--hover);color:var(--text-2);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+  /* 总览：时钟卡片矮一点，手机自己就有时间 */
+  .now-clock b{font-size:2.25rem}.now-clock small{font-size:.875rem}.now-clock .now-date{flex-basis:auto;margin-left:auto}
+  .now-msg1{margin-top:8px}
+}

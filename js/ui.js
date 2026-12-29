@@ -189,6 +189,17 @@ export function Modal({ open, onClose, title, children, wide, foot }) {
   }, [open]);
   const bg = useRef();
   useLayoutEffect(() => { if (!open) return; const el = bg.current; return () => ghostOut(el); }, [open]);
+  // 手机上是底部抽屉：按住标题栏往下拉就关
+  useEffect(() => {
+    if (!open || typeof matchMedia !== 'function' || !matchMedia('(max-width:720px)').matches) return;
+    const el = bg.current && bg.current.querySelector('.modal'), h = el && el.querySelector('.modal-h'); if (!h) return;
+    let y0 = null, dy = 0;
+    const st = (e) => { y0 = e.touches[0].clientY; dy = 0; el.style.transition = 'none'; };
+    const mv = (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); el.style.transform = dy ? `translateY(${dy}px)` : ''; };
+    const en = () => { if (y0 == null) return; y0 = null; el.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1)'; if (dy > 90) { el.style.transform = 'translateY(105%)'; setTimeout(onClose, 150); } else el.style.transform = ''; };
+    h.addEventListener('touchstart', st, { passive: true }); h.addEventListener('touchmove', mv, { passive: true }); h.addEventListener('touchend', en); h.addEventListener('touchcancel', en);
+    return () => { h.removeEventListener('touchstart', st); h.removeEventListener('touchmove', mv); h.removeEventListener('touchend', en); h.removeEventListener('touchcancel', en); };
+  }, [open]);
   if (!open) return null;
   // 挂到 body 上：玻璃卡片的 backdrop-filter 会把 fixed 定位关在卡片里，弹窗就只能盖住那张卡
   return createPortal(html`<div class="modal-bg" ref=${bg} onMouseDown=${(e) => e.target === e.currentTarget && onClose()}>
@@ -198,6 +209,11 @@ export function Modal({ open, onClose, title, children, wide, foot }) {
       ${foot && html`<footer class="modal-f">${foot}</footer>`}
     </div>
   </div>`, document.body);
+}
+
+// 手机上右下角的主按钮（电脑上不显示）
+export function Fab({ icon = 'plus', label, onClick }) {
+  return html`<button type="button" class="m-fab" onClick=${onClick}><${Icon} name=${icon} size=${18} />${label}</button>`;
 }
 
 export function Progress({ value = 0, color }) {

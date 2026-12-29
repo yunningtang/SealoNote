@@ -1,7 +1,8 @@
 import { Imprint, todoMins } from '../imprint.js';
-import { html, useState, useMemo, useEffect } from '../../vendor/preact.js';
+import { html, useState, useMemo, useEffect, useRef } from '../../vendor/preact.js';
+import { useSwipe } from '../touch.js';
 import { useStore, update, upsert, remove, toggleTodo, removeUndo, get } from '../store.js';
-import { Icon, IconBtn, Btn, Card, Modal, Field, Tag, Empty, TagInput, Seg, confirmDel, DateInput, TimeInput, Select, useClock, Collapse } from '../ui.js';
+import { Icon, IconBtn, Btn, Card, Modal, Field, Tag, Empty, TagInput, Seg, confirmDel, DateInput, TimeInput, Select, useClock, Collapse, Fab } from '../ui.js';
 import { uid, todayStr, addDays, relDay, PRIORITY, AREAS, sortBy, fmtShort, lsGet, lsSet, pad, weekStart, timeToMin, minToTime } from '../util.js';
 import { ctxMenu } from '../ctx.js';
 import { brainMenu, stepCat, stepRegionItems } from '../brain.js';
@@ -307,13 +308,15 @@ export function TodoItem({ t, onEdit, compact }) {
   const bell = !t.done && (t.reminders || []).length > 0 && html`<span class="rm-bell" title=${(t.reminders || []).map(remindLabel).join('、')}><${Icon} name="clock" size=${10} />${(t.reminders || []).length > 1 ? (t.reminders || []).length : remindLabel(t.reminders[0])}</span>`;
   const sp = stepsProgress(t);
   const tm = !t.done && todoMins(t); const imp = tm && tm.mins >= 15 && html`<span class="todo-imp" title=${`估计 ${tm.mins} 分钟${tm.used ? `，做完了 ${tm.used} 分钟` : ''}；一根线 15 分钟`}><${Imprint} mins=${tm.mins} used=${tm.used} max=${16} title="" /><small>${tm.mins - tm.used >= 60 ? ((tm.mins - tm.used) / 60).toFixed((tm.mins - tm.used) % 60 ? 1 : 0) + 'h' : (tm.mins - tm.used) + ' 分'}</small></span>`;
+  const rowRef = useRef();
+  useSwipe(rowRef, { left: () => toggleTodo(t.id), leftLabel: t.done ? '还没做完' : '完成', right: t.done ? null : () => { const it = postponeItems(t).find((x) => x && x.label === '明天'); it && it.onClick(); }, rightLabel: '明天' }, [t.id, t.done, t.due]);
   const [showSteps, setShowSteps] = useState(false); // 默认收起：「下一步」那一行已经说了最要紧的，点它再展开全部步骤
   const [forceAdd, setForceAdd] = useState(false); // 右键「添加步骤」：展开并直接给输入框
   useEffect(() => { const h = (e) => { if (e.detail === t.id) { setShowSteps(true); setForceAdd(true); } }; window.addEventListener('todo:addstep', h); return () => window.removeEventListener('todo:addstep', h); }, [t.id]);
   const ns = !t.done && nextStep(t);
   const nxt = ns && html`<${NextLine} t=${t} open=${showSteps} onToggle=${() => setShowSteps(!showSteps)} />`;
   const chip = sp.total > 0 && html`<button class=${'steps ' + (sp.done === sp.total ? 'all ' : '') + (showSteps ? 'open' : '')} title=${showSteps ? '收起步骤' : '展开步骤'} onClick=${(e) => { e.stopPropagation(); setShowSteps(!showSteps); }}><${Icon} name="list" size=${10} /> ${sp.done}/${sp.total} 步 <${Icon} name=${showSteps ? 'up' : 'down'} size=${9} /></button>`;
-  return html`<div class=${'todo p' + t.priority + ' ' + (t.done ? 'done ' : '') + (isDropped(t) ? 'dropped ' : '') + (showSteps && sp.total ? 'has-steps' : '')} style=${`--pc:${p.color}`} onContextMenu=${(e) => ctxMenu(e, todoMenu(t, onEdit), t.title)} ...${dragProps('todo', { id: t.id })} ...${nestProps(t)}>
+  return html`<div class=${'todo p' + t.priority + ' ' + (t.done ? 'done ' : '') + (isDropped(t) ? 'dropped ' : '') + (showSteps && sp.total ? 'has-steps' : '')} ref=${rowRef} style=${`--pc:${p.color}`} onContextMenu=${(e) => ctxMenu(e, todoMenu(t, onEdit), t.title)} ...${dragProps('todo', { id: t.id })} ...${nestProps(t)}>
     <button class="cb" title=${`${p.label} ${p.name}`} onClick=${(e) => checkOff(e, t)} aria-label="完成"><${Icon} name="check" size=${12} /></button>
     <div class="tt">
       <div class="ti" onClick=${() => onEdit && onEdit(t)}>${t.title}${isDropped(t) && html`<span class="dropped-tag">不做了</span>`}</div>
@@ -408,9 +411,10 @@ export default function Todos({ route }) {
       <div class="acts">
         <${Seg} options=${[{ v: 'open', label: '未完成' }, { v: 'all', label: '全部' }, { v: 'done', label: '已完成' }]} value=${view} onChange=${setView} />
         <${Seg} options=${[{ v: 'list', label: '列表' }, { v: 'board', label: '看板' }]} value=${layout} onChange=${setLayout} />
-        <${Btn} kind="primary" icon="plus" onClick=${() => { setEditing(null); setModal(true); }}>新建<//>
+        <${Btn} kind="primary" icon="plus" class="m-hide" onClick=${() => { setEditing(null); setModal(true); }}>新建<//>
       </div>
     </div>
+    <${Fab} label="新待办" onClick=${() => { setEditing(null); setModal(true); }} />
     ${layout === 'board' ? html`
       <div class="todo-tools">
         <${QuickAdd} />

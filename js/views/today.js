@@ -2,7 +2,8 @@
 // 侧栏「今天」打开这里；#/today?d=2026-11-20 直接看那天。
 import { html, useState, useMemo, useEffect, useRef } from '../../vendor/preact.js';
 import { useStore, upsert, remove, get } from '../store.js';
-import { Icon, IconBtn, Btn, Seg, Collapse, Empty } from '../ui.js';
+import { Icon, IconBtn, Btn, Seg, Collapse, Empty, Fab } from '../ui.js';
+import { useFlick } from '../touch.js';
 import { uid, todayStr, addDays, parseDate, WEEKDAY, sortBy, lsGet, lsSet, timeToMin, pad, PRIORITY, allKinds, kindColor, kindOf } from '../util.js';
 import { onDay, isDropped } from '../remind.js';
 import { TodoItem, TodoModal, QuickAdd, moveOverdueToday, todoMenu } from './todos.js';
@@ -99,6 +100,8 @@ export default function TodayView({ route } = {}) {
   const [open, setOpen] = useState(() => { try { return { late: true, todo: true, cal: true, done: false, inbox: false, ...JSON.parse(lsGet('td.open', '{}')) }; } catch { return { late: true, todo: true, cal: true, done: false, inbox: false }; } });
   const tog = (k) => { const v = { ...open, [k]: !open[k] }; setOpen(v); lsSet('td.open', JSON.stringify(v)); };
   const [tEdit, setTEdit] = useState(null);
+  const headRef = useRef();
+  useFlick(headRef, (dir) => setDay((d) => addDays(d, dir)), []);
   // 从侧栏「+ → 时间块」过来：直接打开新建，开始时间取下一个半点
   useEffect(() => { if (!(route && route.query && route.query.new)) return; const d = new Date(), m = Math.min(23 * 60 + 30, Math.ceil((d.getHours() * 60 + d.getMinutes() + 1) / 30) * 30); setBlk({ date: today, start: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, kind: '' }); history.replaceState(null, '', '#/today'); }, [route && route.query && route.query.new]);
   const [blk, setBlk] = useState(null); // { block } | { date, start, kind }
@@ -163,12 +166,8 @@ export default function TodayView({ route } = {}) {
   </div>`}
   <div class="td" style=${`--cols:${n}`}>
     <section class="td-list card" data-unplan="1">
-      ${narrow && html`<div class="tdm-top">
-        <button type="button" class="tdm-glass tdm-back" disabled=${day === today} onClick=${() => { setDay(today); setFrom(today); }}>回到今天</button>
-        <div class="tdm-glass tdm-acts"><button type="button" aria-label="新建时间块" onClick=${() => setBlk({ date: day, start: '09:00', kind: '' })}><${Icon} name="plus" size=${20} /></button></div>
-      </div>`}
-      <div class="td-head">
-        ${narrow && html`<div class="tdm-title"><h2>${dayLabel(day)}</h2><span>${Number(day.slice(5, 7))}月${Number(day.slice(8))}日 ${wd(day)}</span></div>`}
+      <div class="td-head" ref=${headRef}>
+        ${narrow && html`<div class="tdm-title"><h2>${dayLabel(day)}</h2>${day !== today && html`<button type="button" class="tdm-now" onClick=${() => { setDay(today); setFrom(today); }}>回到今天</button>`}<span>${Number(day.slice(5, 7))}月${Number(day.slice(8))}日 ${wd(day)}</span></div>`}
         ${narrow && html`<div class="tdm-week">
           <button type="button" class="tdm-arr" aria-label="上一周" onClick=${() => setDay(addDays(day, -7))}><${Icon} name="left" size=${15} /></button>
           ${week.map((d) => html`<button type="button" key=${d} class=${'tdm-d' + (d === day ? ' on' : '') + (d === today ? ' today' : '')} aria-current=${d === day ? 'date' : undefined} onClick=${() => setDay(d)}><small>${wd(d).slice(1)}</small><b>${Number(d.slice(8))}</b>${counts[d] > 0 && d !== day && html`<i></i>`}</button>`)}
@@ -233,6 +232,7 @@ export default function TodayView({ route } = {}) {
       <div class="tdm-bar">${alloc.list.map((k) => html`<i key=${k.v} style=${`flex:${k.min};background:${k.color}`} title=${`${k.name} ${(k.min / 60).toFixed(1)} 小时`}></i>`)}</div>
       ${alloc.tot ? html`<div class="tdm-leg">${alloc.list.map((k) => html`<span key=${k.v}><i style=${`background:${k.color}`}></i>${k.name}<em>${(k.min / 60).toFixed(1)}h</em></span>`)}</div>` : html`<span class="tdm-none">还没有时间块。</span>`}
     </section>`}
+    ${narrow && html`<${Fab} label="时间块" onClick=${() => { const d = new Date(), m = Math.min(23 * 60 + 30, Math.ceil((d.getHours() * 60 + d.getMinutes() + 1) / 30) * 30); setBlk({ date: day, start: day === today ? `${pad(Math.floor(m / 60))}:${pad(m % 60)}` : '09:00', kind: '' }); }} />`}
     <${TodoModal} open=${!!tEdit} todo=${tEdit} onClose=${() => setTEdit(null)} />
     <${BlockModal} open=${!!blk} block=${blk && blk.block} date=${blk && (blk.date || (blk.block && blk.block.date))} start=${(blk && blk.start) || '09:00'} kind=${(blk && blk.kind) || ''} onClose=${() => setBlk(null)} />
   </div>

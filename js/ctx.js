@@ -4,7 +4,7 @@ import { html, render, useEffect, useState, useRef, useLayoutEffect } from '../v
 import { Icon } from './ui.js';
 import { ghostOut } from './exit.js';
 
-let host, current = null, setCurrent = null;
+let host, current = null, setCurrent = null, openedAt = 0, byTouch = false;
 
 function Menu() {
   const [m, set] = useState(null);
@@ -13,9 +13,10 @@ function Menu() {
     if (!m) return;
     const close = () => set(null);
     const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } }; // 只关菜单，不让下面的对话框 / 弹窗也跟着关
-    const down = (e) => { if (!e.target.closest('.ctx')) close(); };
-    document.addEventListener('mousedown', down); window.addEventListener('keydown', key, true); window.addEventListener('scroll', close, true); window.addEventListener('resize', close);
-    return () => { document.removeEventListener('mousedown', down); window.removeEventListener('keydown', key, true); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
+    const down = (e) => { if (byTouch && Date.now() - openedAt < 600) return; if (!e.target.closest('.ctx')) close(); }; // 长按松手时补发的那下 mousedown 不算
+    const scr = (e) => { if (e.target && e.target.closest && e.target.closest('.ctx')) return; close(); };
+    document.addEventListener('mousedown', down); window.addEventListener('keydown', key, true); window.addEventListener('scroll', scr, true); window.addEventListener('resize', close);
+    return () => { document.removeEventListener('mousedown', down); window.removeEventListener('keydown', key, true); window.removeEventListener('scroll', scr, true); window.removeEventListener('resize', close); };
   }, [m]);
   const ref = useRef();
   // Position after render so the real height (not an estimate) keeps the menu inside the viewport.
@@ -41,6 +42,7 @@ export function ctxMenu(e, items, title, opts) {
   if (!items || !items.length) return;
   e.preventDefault(); e.stopPropagation();
   if (!host) { host = document.createElement('div'); host.id = 'ctx-host'; document.body.appendChild(host); render(html`<${Menu} />`, host); }
+  openedAt = Date.now(); byTouch = !!e._lp || (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches);
   setCurrent({ x: e.clientX, y: e.clientY, items: items.filter(Boolean), title, grid: opts && opts.grid });
 }
 export function closeCtx() { setCurrent && setCurrent(null); }
