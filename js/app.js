@@ -180,11 +180,18 @@ function App() {
   const mini = mini0 && !narrow;
   const toggleMini = () => { if (matchMedia('(max-width:900px)').matches) { setMenu(false); return; } setMini((m) => { try { localStorage.setItem('ytos.side', m ? 'full' : 'mini'); } catch {} return !m; }); };
   const toggleNav = (k) => setNavOpen((o) => { const n = { ...o, [k]: o[k] === false }; try { localStorage.setItem('ytos.nav', JSON.stringify(n)); } catch {} return n; });
-  const nbOpen = (id) => navOpen['nb:' + id] !== false; // 默认全部展开；你收起过的记住（ytos.nav）
-  const toggleNb = (id) => setNavOpen((o) => { const n = { ...o, ['nb:' + id]: !nbOpen(id) }; try { localStorage.setItem('ytos.nav', JSON.stringify(n)); } catch {} return n; });
-  const nbHas = (id) => s.notes.some((n) => n.nb === id);
   const curNote = route.path === 'notes' ? s.notes.find((n) => n.id === route.sub) : null;
   const curNoteNb = curNote && curNote.nb;
+  // 笔记树：默认只展开「现在所在的本子」，其余收起，侧栏不会被几十个页面撑长。箭头是手动钉住 / 收起，会记住（ytos.nav）
+  const [nbCur, setNbCur] = useState(() => { try { return localStorage.getItem('ytos.nb') || ''; } catch { return ''; } });
+  useEffect(() => { if (curNoteNb && curNoteNb !== nbCur) setNbCur(curNoteNb); }, [curNoteNb]);
+  const activeNb = curNoteNb || nbCur;
+  const nbOpen = (id) => navOpen['nb:' + id] === true || (navOpen['nb:' + id] !== false && id === activeNb);
+  const saveNav = (n) => { try { localStorage.setItem('ytos.nav', JSON.stringify(n)); } catch {} return n; };
+  const toggleNb = (id) => setNavOpen((o) => saveNav({ ...o, ['nb:' + id]: !nbOpen(id) }));
+  const pickNb = (id) => { try { localStorage.setItem('ytos.nb', id); } catch {} setNbCur(id); setNavOpen((o) => { if (o['nb:' + id] !== false) return o; const n = { ...o }; delete n['nb:' + id]; return saveNav(n); }); };
+  const nbHas = (id) => s.notes.some((n) => n.nb === id);
+  const nbCount = (id) => s.notes.filter((n) => n.nb === id && !n.deleted).length;
   const active = ROUTES.find((r) => r.path === route.path && r.view) || ROUTES[0];
   const View = active.view;
 
@@ -238,12 +245,12 @@ function App() {
               ${[...s.notebooks].sort((a, b) => a.order - b.order).map((b) => html`<div key=${b.id}>
                 <div class=${'pt-row nb-row ' + (!nbOpen(b.id) ? 'closed' : '')} ...${dragProps('notebook', { id: b.id })} ...${dropProps(['page', 'notebook'], (d, { after }) => { if (d.id === b.id) return; if (s.notes.some((n) => n.id === d.id)) movePage(d.id, { nb: b.id, parent: null }); else update((dd) => { const list = dd.notebooks.sort((x, y) => x.order - y.order); const from = list.findIndex((x) => x.id === d.id); const [mv] = list.splice(from, 1); let to = list.findIndex((x) => x.id === b.id); if (after) to++; list.splice(to, 0, mv); list.forEach((x, i) => { x.order = i; }); }); }, { position: true })} onContextMenu=${(e) => ctxMenu(e, notebookMenu(b, s, async () => { const v = await askPrompt('本子名称', b.name, { title: '重命名本子' }); if (v && v.trim()) update((d) => { d.notebooks.find((x) => x.id === b.id).name = v.trim(); }); }), b.name)}>
                   <button class=${'pt-tg ' + (nbOpen(b.id) ? 'open ' : '') + (nbHas(b.id) ? '' : 'none')} title=${nbOpen(b.id) ? '收起' : '展开'} aria-expanded=${String(nbOpen(b.id))} onClick=${(e) => { e.stopPropagation(); toggleNb(b.id); }}><${Icon} name="right" size=${12} /></button>
-                  <a class="pt-link" href="#/notes" onClick=${() => { try { localStorage.setItem('ytos.nb', b.id); } catch {} if (nbHas(b.id) && !nbOpen(b.id)) toggleNb(b.id); }}><i class="nb-dot" style=${`background:${b.color}`}></i><span class="pt-t">${b.name}</span></a>
+                  <a class="pt-link" href="#/notes" onClick=${() => pickNb(b.id)}><i class="nb-dot" style=${`background:${b.color}`}></i><span class="pt-t">${b.name}</span>${nbCount(b.id) > 0 && html`<span class="nb-n">${nbCount(b.id)}</span>`}</a>
                   <button class="pt-add" title="新建页面" onClick=${() => { const n = newNote({ nb: b.id }); go('notes/' + n.id); }}><${Icon} name="plus" size=${11} /></button>
                 </div>
                 ${nbOpen(b.id) && nbHas(b.id) && html`<div class="nb-pages tree-in"><${PageTree} notes=${s.notes} nb=${b.id} activeId=${route.sub} open=${tree.open} toggle=${tree.toggle} onCreate=${(parent) => { const n = newNote({ parent }); if (parent) tree.openPath([parent]); go('notes/' + n.id); }} max=${200} openPath=${tree.openPath} /></div>`}
               </div>`)}
-              <div class="tree-acts"><button class="pt-row flat new" onClick=${async () => { const v = await askPrompt('本子名称', '', { title: '新本子', placeholder: '比如：读书笔记' }); if (v && v.trim()) newNotebook(v.trim()); }}><span class="pt-ic"><${Icon} name="plus" size=${12} /></span><span class="pt-t">新本子</span></button><button class="tree-mini" title="全部展开" onClick=${() => tree.openPath(s.notes.map((n) => n.id))}>展开</button><button class="tree-mini" title="全部收起" onClick=${() => tree.closeAll()}>收起</button></div>
+              <div class="tree-acts"><button class="pt-row flat new" onClick=${async () => { const v = await askPrompt('本子名称', '', { title: '新本子', placeholder: '比如：读书笔记' }); if (v && v.trim()) newNotebook(v.trim()); }}><span class="pt-ic"><${Icon} name="plus" size=${12} /></span><span class="pt-t">新本子</span></button><button class="tree-mini" title="全部展开" onClick=${() => { tree.openPath(s.notes.map((n) => n.id)); setNavOpen((o) => { const n = { ...o }; s.notebooks.forEach((b) => { n['nb:' + b.id] = true; }); return saveNav(n); }); }}>展开</button><button class="tree-mini" title="全部收起" onClick=${() => { tree.closeAll(); setNavOpen((o) => { const n = { ...o }; s.notebooks.forEach((b) => { delete n['nb:' + b.id]; }); return saveNav(n); }); }}>收起</button></div>
             </div>`}`;
         }); })()}
       </nav>

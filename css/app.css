@@ -6248,3 +6248,8 @@ html[data-tone="moss"][data-skin="glass"] .sn-foot{border-top-color:rgba(255,255
 .sn-imp{display:flex;min-height:14px;overflow:hidden}.sn-imp .tq-ticks i{width:3.5px;height:12px}.sn-imp .tq-ticks i.u{width:3.5px;height:3.5px}
 .tq-ticks.live i.u+i:not(.u),.tq-ticks.live i:not(.u):first-child{animation:tq-pulse 1.8s ease-in-out infinite}
 html[data-tone="moss"][data-skin="glass"] .side-now .tq-ticks i.u{background:rgba(255,255,255,.28)}
+/* 本子名右边的页数；鼠标移上去时让位给「新建页面」的加号 */
+.nb-row .pt-link{display:flex;align-items:center;min-width:0;flex:1}.nb-row .pt-link .pt-t{flex:1;min-width:0}
+.nb-n{flex:none;margin-left:6px;font-family:var(--mono);font-size:.6875rem;font-variant-numeric:tabular-nums;color:var(--text-4)}
+@media(hover:hover){.nb-row:hover .nb-n{visibility:hidden}}
+.nb-row .pt-add{margin-left:-20px}
