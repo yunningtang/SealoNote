@@ -6221,3 +6221,7 @@ html[data-tone="moss"][data-skin="glass"] .sn-foot{border-top-color:rgba(255,255
 .sn-b b{font-size:.9375rem}
 .sn-prog i{background:var(--text-2)}
 .side-now.on .sn-st i{background:var(--text-2)}
+/* 今天页日程：每行左边的色条换成小圆点（时间块实心、待办空心），和月历格子里的圆点是同一套 */
+.tq-row{align-items:center}
+.tq-row .tq-bar{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.tq-row.todo .tq-bar{background:none;box-shadow:inset 0 0 0 1.5px var(--text-4)}
