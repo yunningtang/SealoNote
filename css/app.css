@@ -6225,3 +6225,19 @@ html[data-tone="moss"][data-skin="glass"] .sn-foot{border-top-color:rgba(255,255
 .tq-row{align-items:center}
 .tq-row .tq-bar{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
 .tq-row.todo .tq-bar{background:none;box-shadow:inset 0 0 0 1.5px var(--text-4)}
+/* 今天页日程 · 时间印记：左边大号时间 + 时长，右边标题 + 一排短线（一根 15 分钟，颜色是类型） */
+.tq-row{align-items:flex-start;gap:16px;padding:10px 8px}
+.tq-l{flex:none;width:64px;display:flex;flex-direction:column;gap:3px}
+.tq-l b{font-size:1.25rem;font-weight:500;letter-spacing:-.01em;line-height:1.2;font-variant-numeric:tabular-nums}
+.tq-l small{font-size:.8125rem;color:var(--text-3);font-variant-numeric:tabular-nums}
+.tq-row .tq-b{gap:6px;padding-top:1px}.tq-row .tq-b>b{font-size:1rem;line-height:1.35}
+.tq-im{display:flex;align-items:center;gap:12px;min-height:16px}.tq-im small{font-size:.8125rem;color:var(--text-3);white-space:nowrap}
+.tq-ticks{display:inline-flex;align-items:center;gap:3px;flex-wrap:nowrap}
+.tq-ticks i{width:4px;height:14px;border-radius:2px;background:var(--c)}
+.tq-ticks i.u{background:var(--line-2);height:6px;border-radius:50%;width:4px;height:4px}
+.tq-ticks em{font-style:normal;font-size:.75rem;color:var(--text-3);margin-left:2px}
+.tq-row.live .tq-ticks i:not(.u):first-of-type,.tq-row.live .tq-ticks i.u+i:not(.u){animation:tq-pulse 1.8s ease-in-out infinite}
+@keyframes tq-pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.tq-row.live .tq-ticks i{animation:none!important}}
+.tq-row.spent .tq-b>b,.tq-row.spent .tq-l b{color:var(--text-3)}
+.tq-o{flex:none;width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--text-3)}

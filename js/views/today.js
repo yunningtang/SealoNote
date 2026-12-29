@@ -73,9 +73,17 @@ function MonthGrid({ s, from, day, today, onPick, onOpenDay, onBlock, onTodo, on
       </button>`; })}</div>
     <div class="tq-day">
       <div class="tq-dh"><span>${wd(sel)} · ${Number(sel.slice(5, 7))}月${Number(sel.slice(8))}日${sel === today ? ' · 今天' : ''}</span>${selTot > 0 && html`<small>已排 ${(selTot / 60).toFixed(selTot % 60 ? 1 : 0)} 小时</small>`}<span class="flex1"></span><button type="button" title="加一个时间块" onClick=${() => onNewBlock(sel)}><${Icon} name="plus" size=${14} /></button><button type="button" title="更多" onClick=${(e) => cellMenu(e, sel)}><${Icon} name="dots" size=${14} /></button></div>
-      ${list.length ? html`<div class="tq-list">${list.map((x) => x.k === 'b'
-        ? html`<button type="button" key=${x.b.id} class="tq-row" style=${`--c:${kindColor(x.b.kind || 'focus')}`} onClick=${() => onBlock(x.b)} onContextMenu=${(e) => evMenu(e, x)}><span class="tq-t">${x.b.start || ''}</span><i class="tq-bar"></i><span class="tq-b"><b>${x.b.title || '（未命名）'}</b><small>${x.b.end ? `${dur(x.b)} · ` : ''}${kindOf(x.b.kind || 'focus').name}${x.b.rid ? ' · 重复' : ''}</small></span></button>`
-        : html`<button type="button" key=${x.t.id} class="tq-row todo" onClick=${() => onTodo(x.t)} onContextMenu=${(e) => evMenu(e, x)}><span class="tq-t">${x.t.time || '—'}</span><i class="tq-bar"></i><span class="tq-b"><b>${x.t.title}</b><small>待办${x.t.time ? '' : ' · 还没排时间'}</small></span></button>`)}</div>`
+      ${list.length ? html`<div class="tq-list">${list.map((x) => { if (x.k === 'b') { const b = x.b; const m = b.end ? mins(b) : 0; const n = Math.max(1, Math.round(m / 15)); const cap = Math.min(n, 24);
+          // 时间印记：一根短线 = 15 分钟。今天的：过去的部分淡掉，正在进行的那一段会一点点被「用掉」
+          const nd = new Date(), nowM = nd.getHours() * 60 + nd.getMinutes(); const used = sel < today ? cap : sel > today || !b.end ? 0 : Math.max(0, Math.min(cap, Math.floor((nowM - timeToMin(b.start)) / 15))); const live = sel === today && b.end && nowM >= timeToMin(b.start) && nowM < timeToMin(b.end);
+          return html`<button type="button" key=${b.id} class=${'tq-row' + (live ? ' live' : '') + (used >= cap && m ? ' spent' : '')} style=${`--c:${kindColor(b.kind || 'focus')}`} onClick=${() => onBlock(b)} onContextMenu=${(e) => evMenu(e, x)}>
+            <span class="tq-l"><b>${b.start || ''}</b><small>${m ? (m % 60 ? (m / 60).toFixed(1) : m / 60) + 'h' : '—'}</small></span>
+            <span class="tq-b"><b>${b.title || '（未命名）'}</b><span class="tq-im">${m > 0 && html`<span class="tq-ticks" title=${`${dur(b)}，一根线 15 分钟`}>${Array.from({ length: cap }, (_, k) => html`<i key=${k} class=${k < used ? 'u' : ''}></i>`)}${n > cap && html`<em>+</em>`}</span>`}<small>${kindOf(b.kind || 'focus').name}${b.rid ? ' · 重复' : ''}${live ? ' · 进行中' : ''}</small></span></span>
+          </button>`; }
+        const t = x.t; return html`<button type="button" key=${t.id} class="tq-row todo" onClick=${() => onTodo(t)} onContextMenu=${(e) => evMenu(e, x)}>
+            <span class="tq-l"><b>${t.time || '—'}</b><small>待办</small></span>
+            <span class="tq-b"><b>${t.title}</b><span class="tq-im"><i class="tq-o"></i><small>${t.time ? '待完成' : '待完成 · 还没排时间'}</small></span></span>
+          </button>`; })}</div>`
         : html`<div class="tq-empty">这天还没有安排。<button type="button" onClick=${() => onNewBlock(sel)}>加一个时间块</button></div>`}
     </div>
   </div>`;
