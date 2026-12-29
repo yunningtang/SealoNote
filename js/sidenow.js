@@ -4,6 +4,7 @@ import { update } from './store.js';
 import { Icon } from './ui.js';
 import { todayStr, timeToMin, kindOf, pad } from './util.js';
 import { ctxMenu } from './ctx.js';
+import { Imprint } from './imprint.js';
 
 export function SideNow({ s }) {
   const [, tick] = useState(0);
@@ -19,7 +20,7 @@ export function SideNow({ s }) {
   const pct = cur ? Math.min(100, Math.max(0, (now - timeToMin(b.start)) / Math.max(1, timeToMin(b.end) - timeToMin(b.start)) * 100)) : 0;
   return html`<a class=${'side-now nl ' + (cur ? 'on' : '')} href="#/today" style=${`--c:${k.color}`} title="去今天页" onContextMenu=${(e) => ctxMenu(e, [{ label: '不在侧栏显示这张卡片', icon: 'x', hint: '设置 → 总览里可以再打开', onClick: () => update((x) => { x.settings.sideNow = false; }) }], '正在做的事')}>
     <span class="sn-top"><span class="sn-b"><small><i class="sn-dot"></i>${k.name} · ${b.start}–${b.end}</small><b>${b.title || '（未命名）'}</b></span><${Icon} name="external" size=${13} /></span>
-    ${cur && html`<span class="sn-prog"><i style=${`width:${pct.toFixed(1)}%`}></i></span>`}
+    <span class="sn-imp"><${Imprint} mins=${timeToMin(b.end) - timeToMin(b.start)} used=${cur ? now - timeToMin(b.start) : 0} max=${20} live=${!!cur} /></span>
     <span class="sn-foot"><span class="sn-st"><i></i>${cur ? `进行中 · 还剩 ${span(mins)}` : `${span(mins)}后开始`}</span>${left > 0 && html`<span class="sn-n">${left} 件待办</span>`}</span>
   </a>`;
 }

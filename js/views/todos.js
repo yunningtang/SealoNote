@@ -1,3 +1,4 @@
+import { Imprint, todoMins } from '../imprint.js';
 import { html, useState, useMemo, useEffect } from '../../vendor/preact.js';
 import { useStore, update, upsert, remove, toggleTodo, removeUndo, get } from '../store.js';
 import { Icon, IconBtn, Btn, Card, Modal, Field, Tag, Empty, TagInput, Seg, confirmDel, DateInput, TimeInput, Select, useClock, Collapse } from '../ui.js';
@@ -305,6 +306,7 @@ export function TodoItem({ t, onEdit, compact }) {
   const dueTxt = t.due ? (t.dueEnd ? `${fmtShort(t.due)} – ${fmtShort(t.dueEnd)}` : relDay(t.due) + (t.time ? ' ' + t.time : '')) : '';
   const bell = !t.done && (t.reminders || []).length > 0 && html`<span class="rm-bell" title=${(t.reminders || []).map(remindLabel).join('、')}><${Icon} name="clock" size=${10} />${(t.reminders || []).length > 1 ? (t.reminders || []).length : remindLabel(t.reminders[0])}</span>`;
   const sp = stepsProgress(t);
+  const tm = !t.done && todoMins(t); const imp = tm && tm.mins >= 15 && html`<span class="todo-imp" title=${`估计 ${tm.mins} 分钟${tm.used ? `，做完了 ${tm.used} 分钟` : ''}；一根线 15 分钟`}><${Imprint} mins=${tm.mins} used=${tm.used} max=${16} title="" /><small>${tm.mins - tm.used >= 60 ? ((tm.mins - tm.used) / 60).toFixed((tm.mins - tm.used) % 60 ? 1 : 0) + 'h' : (tm.mins - tm.used) + ' 分'}</small></span>`;
   const [showSteps, setShowSteps] = useState(false); // 默认收起：「下一步」那一行已经说了最要紧的，点它再展开全部步骤
   const [forceAdd, setForceAdd] = useState(false); // 右键「添加步骤」：展开并直接给输入框
   useEffect(() => { const h = (e) => { if (e.detail === t.id) { setShowSteps(true); setForceAdd(true); } }; window.addEventListener('todo:addstep', h); return () => window.removeEventListener('todo:addstep', h); }, [t.id]);
@@ -320,6 +322,7 @@ export function TodoItem({ t, onEdit, compact }) {
         ${t.due && html`<span class=${'due ' + dueCls}><${Icon} name="calendar" size=${10} /> ${dueTxt}</span>`}${bell}
         ${ls && html`<button class=${'defer ' + ls} title="推迟到…" onClick=${(e) => postponeMenu(e, t)}>${lateTxt} · 推迟 <${Icon} name="down" size=${9} /></button>`}
         ${!ls && !t.done && t.deferred > 0 && html`<span class=${'deferred ' + (t.deferred >= 3 ? 'many' : '')} title=${`推迟过 ${t.deferred} 次` + (t.deferred >= 3 ? '，要不要拆开或者放弃？' : '')}><${Icon} name="right" size=${9} /> 推迟 ×${t.deferred}</span>`}
+        ${imp}
         ${!ns && chip}
         ${t.src && t.src.id && html`<a class="src-chip" href=${'#/' + (t.src.kind === 'goal' ? 'plan/month?open=' + t.src.id : t.src.kind === 'book' ? 'reading?open=' + t.src.id : 'notes/' + t.src.id)} title="汤圆从这里拆出来的，点开回到原处" onClick=${(e) => e.stopPropagation()}><${Icon} name=${t.src.kind === 'goal' ? 'target' : t.src.kind === 'book' ? 'book' : 'note'} size=${10} />${t.src.title || ''}</a>`}
         ${t.area && html`<span>${t.area}</span>`}
@@ -327,6 +330,7 @@ export function TodoItem({ t, onEdit, compact }) {
         ${t.note && html`<span title=${t.note}>· ${t.note.slice(0, 40)}${t.note.length > 40 ? '…' : ''}</span>`}
       </div>`}
       ${compact && (t.time || ls || t.dueEnd || bell || (sp.total > 0 && !ns)) && html`<div class="meta">${t.dueEnd && !ls && html`<span class="due">${fmtShort(t.due)} – ${fmtShort(t.dueEnd)}</span>`}${bell}${ls ? html`<button class=${'defer ' + ls} title=${lateTxt + ' · 点击推迟'} onClick=${(e) => postponeMenu(e, t)}>${ls === 'late' ? relDay(t.due) + (t.time ? ' ' + t.time : '') : t.time + ' 已过'} <${Icon} name="down" size=${9} /></button>` : t.time && html`<span class=${'due ' + dueCls}>${t.time}</span>`}${!ns && chip}</div>`}
+      ${compact && imp && html`<div class="meta">${imp}</div>`}
       ${nxt}
       ${(showSteps && sp.total > 0 || forceAdd) && html`<${StepList} t=${t} autoAdd=${forceAdd} />`}
     </div>

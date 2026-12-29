@@ -6241,3 +6241,10 @@ html[data-tone="moss"][data-skin="glass"] .sn-foot{border-top-color:rgba(255,255
 @media (prefers-reduced-motion:reduce){.tq-row.live .tq-ticks i{animation:none!important}}
 .tq-row.spent .tq-b>b,.tq-row.spent .tq-l b{color:var(--text-3)}
 .tq-o{flex:none;width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--text-3)}
+/* 印记用到待办和侧栏卡片：待办没有类型，用墨色；侧栏卡片跟类型色 */
+.todo-imp{display:inline-flex;align-items:center;gap:7px;--c:var(--text-3)}
+.todo-imp .tq-ticks i{width:3px;height:11px;border-radius:1.5px}.todo-imp .tq-ticks i.u{width:3px;height:3px;border-radius:50%}.todo-imp .tq-ticks{gap:2.5px}
+.todo-imp small{font-size:.6875rem;color:var(--text-3);font-variant-numeric:tabular-nums}
+.sn-imp{display:flex;min-height:14px;overflow:hidden}.sn-imp .tq-ticks i{width:3.5px;height:12px}.sn-imp .tq-ticks i.u{width:3.5px;height:3.5px}
+.tq-ticks.live i.u+i:not(.u),.tq-ticks.live i:not(.u):first-child{animation:tq-pulse 1.8s ease-in-out infinite}
+html[data-tone="moss"][data-skin="glass"] .side-now .tq-ticks i.u{background:rgba(255,255,255,.28)}
