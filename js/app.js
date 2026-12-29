@@ -223,7 +223,7 @@ function App() {
 
   // 侧栏顶上的「+」：最常建的几样
   const newMenu = (e) => ctxMenu(e, [
-    { label: '一句话记下', icon: 'sparkle', hint: MAC ? '⌘⇧K' : 'Ctrl+Shift+K', onClick: () => { setMenu(false); capture(); } },
+    { label: '一句话记下', icon: 'sparkle', onClick: () => { setMenu(false); capture(); } },
     'sep',
     { label: '待办', icon: 'checksq', hint: '今天', onClick: async () => { const v = await askPrompt('', '', { title: '新待办', placeholder: '要做什么' }); if (v && v.trim()) { upsert('todos', { id: uid(), title: v.trim(), done: false, priority: 2, due: todayStr(), time: '', tags: [], area: '', note: '', created: todayStr(), steps: [] }); toast('加到今天的待办了', { label: '去看看', onClick: () => go('todos') }); } } },
     { label: '笔记', icon: 'note', hint: (s.notebooks.find((b) => b.id === activeNb) || {}).name || '收件箱', onClick: () => { setMenu(false); const n = newNote(s.notebooks.some((b) => b.id === activeNb) ? { nb: activeNb } : {}); go('notes/' + n.id); } },
@@ -244,7 +244,7 @@ function App() {
         <button class="ibtn side-tg" title=${mini ? '展开侧栏' : '收起侧栏'} onClick=${toggleMini}><${Icon} name=${mini ? 'right' : 'left'} size=${14} /></button>
       </div>
       <div class="side-find">
-        <button type="button" class="sf-s" title=${MAC ? '搜索（⌘K）' : '搜索（Ctrl+K）'} data-tip="搜索" onClick=${() => { setMenu(false); setSearch(true); }}><${Icon} name="search" size=${14} /><span class="nl">搜索</span><kbd class="nl">${MAC ? '⌘K' : 'Ctrl K'}</kbd></button>
+        <button type="button" class="sf-s" title="搜索" data-tip="搜索" onClick=${() => { setMenu(false); setSearch(true); }}><${Icon} name="search" size=${14} /><span class="nl">搜索</span></button>
         <button type="button" class="sf-n" title="新建" data-tip="新建" onClick=${newMenu}><${Icon} name="plus" size=${15} /></button>
       </div>
       <nav class="nav" data-liquid=".nav > a, .pt-row"><span class="liq"></span>
