@@ -3053,4 +3053,7 @@ export const PATTERNS = {
   "这个月没有要扣费的。": "Nothing renews this month.",
   "{0} 次扣费": "{0} renewals",
   "{0} 个订阅没填扣费日，不在日历上": "{0} subscriptions have no renewal date",
+  "去今天页": "Open Today",
+  "不在侧栏显示这张卡片": "Hide this card",
+  "正在做的事": "Now",
 };

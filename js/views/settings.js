@@ -302,6 +302,7 @@ export default function Settings() {
       <//>
       <${Group} title="侧栏">
         <${Row} icon="tack" label="便签" hint="便利贴；可以弹出到桌面，桌面上还能看今天的焦点和安排"><${Switch} label="侧栏显示便签" on=${s.settings.stickyNav !== false} onChange=${(v) => update((d) => { d.settings.stickyNav = v; })} /><//>
+        <${Row} icon="calendar" label="正在做的事" hint="侧栏底部的小卡片：现在这一段，或者今天的下一段"><${Switch} label="侧栏显示正在做的事" on=${s.settings.sideNow !== false} onChange=${(v) => update((d) => { d.settings.sideNow = v; })} /><//>
         <${Row} icon="clock" label="倒计时" hint="倒数 deadline / 正计时纪念日，可以分类、换背景"><${Switch} label="侧栏显示倒计时" on=${s.settings.cdNav !== false} onChange=${(v) => update((d) => { d.settings.cdNav = v; })} /><//>
       <//>
     <//>`,

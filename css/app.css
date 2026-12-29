@@ -6187,3 +6187,31 @@ html[data-tone="moss"][data-skin="glass"] .sx-sw.on{background:var(--blue)}
 .tq .tq-cell.wkend,.tq .tq-cell.out,.tq .tq-cell.past{background:none;border:0}.tq .tq-cell.sel{background:var(--hover)}
 @media(hover:hover){.tq .tq-cell:hover{background:var(--hover)}}
 .tq-row.todo .tq-bar{box-shadow:none;background:repeating-linear-gradient(180deg,var(--text-4) 0 4px,transparent 4px 7px)}
+/* 侧栏：数字等宽右对齐、分区小标题更轻、底部「正在做」卡片 */
+.side:not(.mini) .nav a .cnt{font-family:var(--mono);font-size:.6875rem;font-variant-numeric:tabular-nums;min-width:18px;text-align:right}
+.side:not(.mini) .nav>a.active .cnt{color:var(--text-2)}
+.side-week{font-family:var(--mono)}
+.side:not(.mini) .nav .sep{font-family:var(--mono);font-weight:500;font-size:.6875rem;letter-spacing:.1em}
+.side-now{margin-top:auto;display:flex;flex-direction:column;gap:9px;padding:12px 12px 10px;border:1px solid var(--line);border-radius:14px;background:var(--l2,var(--card));color:var(--text);text-decoration:none;box-shadow:0 1px 2px rgba(20,24,40,.04);transition:box-shadow .16s,border-color .16s}
+@media(hover:hover){.side-now:hover{border-color:var(--line-2);box-shadow:0 4px 14px -6px rgba(20,24,40,.18)}}
+.side-now~.side-ai{margin-top:6px}.side-now~.side-user,.side-now~.side-ai~.side-user{margin-top:6px}
+.sn-top{display:flex;align-items:stretch;gap:10px}.sn-top>svg{flex:none;align-self:flex-start;color:var(--text-4);margin-top:2px}
+.sn-bar{flex:none;width:3px;border-radius:2px;background:var(--c)}
+.sn-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.sn-b b{font-size:.875rem;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sn-b small{font-family:var(--mono);font-size:.6875rem;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sn-prog{height:3px;border-radius:2px;background:var(--line);overflow:hidden}.sn-prog i{display:block;height:100%;border-radius:2px;background:var(--c)}
+.sn-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--line);font-size:.75rem;color:var(--text-3)}
+.sn-st{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sn-st i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--text-4)}
+.side-now.on .sn-st{color:var(--text-2)}.side-now.on .sn-st i{background:var(--c)}
+.sn-n{flex:none}
+@media (max-height:640px){.side-now{display:none}}
+/* 导航自己滚，底部的卡片和头像一直留在原位，不会被长长的笔记树顶出屏幕 */
+.side:not(.mini){overflow:hidden}
+.side:not(.mini) .nav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-bottom:10px;-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 18px),transparent)}
+.side:not(.mini) .nav::-webkit-scrollbar{display:none}
+.side:not(.mini) .side-now{margin-top:6px}
+/* 森林主题的侧栏是深色的：卡片用半透明的浅色底，字跟着侧栏的浅色字走 */
+html[data-tone="moss"][data-skin="glass"] .side-now{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);box-shadow:none;color:inherit}
+html[data-tone="moss"][data-skin="glass"] .sn-prog{background:rgba(255,255,255,.14)}
+html[data-tone="moss"][data-skin="glass"] .sn-foot{border-top-color:rgba(255,255,255,.12)}
+@media(hover:hover){html[data-tone="moss"][data-skin="glass"] .side-now:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);box-shadow:none}}
