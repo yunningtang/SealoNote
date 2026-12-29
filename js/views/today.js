@@ -99,6 +99,8 @@ export default function TodayView({ route } = {}) {
   const [open, setOpen] = useState(() => { try { return { late: true, todo: true, cal: true, done: false, inbox: false, ...JSON.parse(lsGet('td.open', '{}')) }; } catch { return { late: true, todo: true, cal: true, done: false, inbox: false }; } });
   const tog = (k) => { const v = { ...open, [k]: !open[k] }; setOpen(v); lsSet('td.open', JSON.stringify(v)); };
   const [tEdit, setTEdit] = useState(null);
+  // 从侧栏「+ → 时间块」过来：直接打开新建，开始时间取下一个半点
+  useEffect(() => { if (!(route && route.query && route.query.new)) return; const d = new Date(), m = Math.min(23 * 60 + 30, Math.ceil((d.getHours() * 60 + d.getMinutes() + 1) / 30) * 30); setBlk({ date: today, start: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, kind: '' }); history.replaceState(null, '', '#/today'); }, [route && route.query && route.query.new]);
   const [blk, setBlk] = useState(null); // { block } | { date, start, kind }
 
   // 左边：这天的待办分成「没排时间 / 已在日历上 / 做完了」，今天再加上「逾期」和「收件箱（没日期）」
